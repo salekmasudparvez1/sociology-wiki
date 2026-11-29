@@ -1,0 +1,29 @@
+<svg viewBox="0 0 136 136" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="logoIconGradient" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+    <filter id="logoIconShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#6366F1" flood-opacity="0.18" />
+    </filter>
+  </defs>
+  <g transform="translate(8 8)" filter="url(#logoIconShadow)">
+    <circle cx="60" cy="60" r="52" fill="none" stroke="url(#logoIconGradient)" stroke-width="5" />
+    <circle cx="60" cy="48" r="17" fill="none" stroke="url(#logoIconGradient)" stroke-width="5" />
+    <path
+      d="M31 91 C34 72 44 64 60 64 C76 64 86 72 89 91"
+      fill="none"
+      stroke="url(#logoIconGradient)"
+      stroke-width="5"
+      stroke-linecap="round"
+    />
+    <circle cx="91" cy="27" r="8" fill="url(#logoIconGradient)" />
+    <circle cx="103" cy="18" r="5" fill="url(#logoIconGradient)" />
+    <circle cx="112" cy="12" r="3.5" fill="url(#logoIconGradient)" />
+    <circle cx="28" cy="34" r="4" fill="#6366F1" />
+    <circle cx="21" cy="47" r="3" fill="#8B5CF6" />
+    <circle cx="31" cy="22" r="3" fill="#8B5CF6" />
+    <path d="M28 34L21 47M28 34L31 22" stroke="#6366F1" stroke-width="2" stroke-linecap="round" />
+  </g>
+</svg>

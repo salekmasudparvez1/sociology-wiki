@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sociology Thinkers</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="./style/main.css" />
+    <link rel="shortcut icon" href="./assets/logo.svg" type="image/x-icon" />
+  </head>
+
+  <body>
+    <!-- =========================
+         NAVBAR
+    ========================= -->
+    <nav class="navbar">
+      <div class="nav-inner">
+        <!-- Brand (SVG) -->
+        <a
+          href="#"
+          class="nav-brand"
+          onclick="
+            filterThinkers('all');
+            return false;
+          "
+        >
+          <svg
+            width="420"
+            height="100"
+            viewBox="0 0 520 140"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <linearGradient id="logoGradient" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#6366F1" />
+                <stop offset="100%" stop-color="#8B5CF6" />
+              </linearGradient>
+              <filter
+                id="softShadow"
+                x="-20%"
+                y="-20%"
+                width="140%"
+                height="140%"
+              >
+                <feDropShadow
+                  dx="0"
+                  dy="6"
+                  stdDeviation="8"
+                  flood-color="#6366F1"
+                  flood-opacity="0.15"
+                />
+              </filter>
+            </defs>
+            <g transform="translate(12 10)" filter="url(#softShadow)">
+              <circle
+                cx="60"
+                cy="60"
+                r="52"
+                fill="none"
+                stroke="url(#logoGradient)"
+                stroke-width="5"
+              />
+              <circle
+                cx="60"
+                cy="48"
+                r="17"
+                fill="none"
+                stroke="url(#logoGradient)"
+                stroke-width="5"
+              />
+              <path
+                d="M31 91 C34 72 44 64 60 64 C76 64 86 72 89 91"
+                fill="none"
+                stroke="url(#logoGradient)"
+                stroke-width="5"
+                stroke-linecap="round"
+              />
+              <circle cx="91" cy="27" r="8" fill="url(#logoGradient)" />
+              <circle cx="103" cy="18" r="5" fill="url(#logoGradient)" />
+              <circle cx="112" cy="12" r="3.5" fill="url(#logoGradient)" />
+              <circle cx="28" cy="34" r="4" fill="#6366F1" />
+              <circle cx="21" cy="47" r="3" fill="#8B5CF6" />
+              <circle cx="31" cy="22" r="3" fill="#8B5CF6" />
+              <path
+                d="M28 34L21 47M28 34L31 22"
+                stroke="#6366F1"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </g>
+            <text
+              x="140"
+              y="65"
+              class="logo-title-main"
+              font-family="Inter, Arial, Helvetica, sans-serif"
+              font-size="38"
+              font-weight="800"
+              letter-spacing="-1.5"
+            >
+              Sociology
+            </text>
+            <text
+              x="143"
+              y="98"
+              fill="url(#logoGradient)"
+              font-family="Inter, Arial, Helvetica, sans-serif"
+              font-size="27"
+              font-weight="600"
+              letter-spacing="2"
+            >
+              THINKERS
+            </text>
+            <rect
+              x="143"
+              y="108"
+              width="118"
+              height="3"
+              rx="1.5"
+              fill="url(#logoGradient)"
+            />
+          </svg>
+        </a>
+
+        <!-- Desktop Links -->
+        <div class="nav-links" id="navLinks">
+          <button
+            class="nav-btn active"
+            data-filter="all"
+            onclick="filterThinkers('all')"
+          >
+            All
+          </button>
+          <button
+            class="nav-btn"
+            data-filter="classical"
+            onclick="filterThinkers('classical')"
+          >
+            Classical
+          </button>
+          <button
+            class="nav-btn"
+            data-filter="others"
+            onclick="filterThinkers('others')"
+          >
+            Others
+          </button>
+          <a
+            href="https://parvez.dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="nav-btn nav-premium"
+          >
+            <span>parvez.dev</span>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path
+                d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+              ></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+          </a>
+        </div>
+
+        <!-- Controls: Search + Reader Comfort -->
+        <div class="nav-controls">
+          <div class="nav-search">
+            <span class="search-icon">🔍</span>
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="Search thinkers, theories..."
+              aria-label="Search thinkers"
+              oninput="handleSearch(this.value)"
+            />
+            <button
+              type="button"
+              id="clearSearch"
+              class="clear-search"
+              aria-label="Clear search"
+              onclick="clearSearchInput()"
+              style="display: none"
+            >
+              ✕
+            </button>
+          </div>
+
+          <!-- Reader Comfort Controls -->
+          <div
+            class="reader-tools"
+            role="group"
+            aria-label="Reading comfort controls"
+          >
+            <button
+              type="button"
+              class="tool-btn"
+              id="fontDecrease"
+              title="Decrease font size"
+              aria-label="Decrease font size"
+            >
+              A-
+            </button>
+            <button
+              type="button"
+              class="tool-btn"
+              id="fontIncrease"
+              title="Increase font size"
+              aria-label="Increase font size"
+            >
+              A+
+            </button>
+            <button
+              type="button"
+              class="tool-btn theme-btn"
+              id="themeToggle"
+              title="Switch reading theme"
+              aria-label="Switch reading theme"
+            >
+              ☀️
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile Hamburger -->
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle menu">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Results Status Bar -->
+    <div class="results-bar" id="resultsBar" style="display: none">
+      <span id="resultsCount">Showing 9 thinkers</span>
+      <span class="reading-hint"
+        >Tip: Use <strong>A- / A+</strong> or <strong>Theme</strong> in the top
+        bar for comfortable reading</span
+      >
+    </div>
+
+    <!-- Loading indicator -->
+    <div id="loading" class="loading-wrap">
+      <div class="spinner"></div>
+      <p>Loading thinkers..</p>
+    </div>
+
+    <!-- Dynamic cards container -->
+    <main class="thinkers-grid" id="thinkersGrid" style="display: none"></main>
+
+    <!-- Back to top button -->
+    <button
+      id="backToTop"
+      class="back-to-top"
+      aria-label="Back to top"
+      title="Back to top"
+    >
+      ↑
+    </button>
+
+    <footer class="site-footer">
+      <div class="footer-container">
+        <!-- Brand -->
+        <div class="footer-brand">
+          <div class="footer-logo" aria-label="Sociology Thinkers logo">
+            <svg
+              width="36"
+              height="36"
+              viewBox="0 0 32 32"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="16" cy="16" r="14" />
+              <circle cx="16" cy="12" r="5" />
+              <path d="M8 26c2.5-5 5.5-7 8-7s5.5 2 8 7" />
+              <circle cx="24" cy="7" r="2.5" />
+              <circle cx="28" cy="13" r="1.8" />
+              <path d="M24 7l-3 3" stroke-width="1.8" />
+            </svg>
+          </div>
+
+          <div class="footer-info">
+            <h3>Sociology Thinkers</h3>
+            <p>
+              Exploring the ideas that shaped society, culture, and human
+              thought.
+            </p>
+
+            <div class="footer-author">
+              <span>Created by</span>
+              <strong>Salek Masud Parvez</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Links -->
+        <div class="footer-links">
+          <a
+            href="#"
+            onclick="
+              filterThinkers('all');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return false;
+            "
+            >All Thinkers</a
+          >
+          <a
+            href="#"
+            onclick="
+              filterThinkers('classical');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return false;
+            "
+            >Classical</a
+          >
+          <a
+            href="#"
+            onclick="
+              filterThinkers('others');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return false;
+            "
+            >Anthropology</a
+          >
+        </div>
+      </div>
+
+      <!-- Contact -->
+      <div class="footer-contact">
+        <a href="mailto:salekmasudparvez@gmail.com"
+          >salekmasudparvez@gmail.com</a
+        >
+        <a
+          href="https://wa.me/+8801829134844"
+          target="_blank"
+          rel="noopener noreferrer"
+          >WhatsApp</a
+        >
+      </div>
+
+      <!-- Bottom -->
+      <div class="footer-bottom">
+        <span>© 2026 Sociology Thinkers</span>
+        <span>Built by Salek Masud Parvez</span>
+      </div>
+    </footer>
+
+    <script src="./script.js"></script>
+  </body>
+</html>

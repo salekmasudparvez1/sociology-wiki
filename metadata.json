@@ -1,0 +1,6 @@
+{
+  "name": "Sociology Thinkers",
+  "description": "A responsive encyclopedic directory of classical and contemporary sociology thinkers with Wikipedia-style topic pages, built with Fastify (Mongoose MVC) and React.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
