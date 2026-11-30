@@ -51,13 +51,6 @@ export function Footer({ onSelectCategory }: FooterProps) {
               >
                 Classical
               </button>
-              <button
-                type="button"
-                onClick={() => jumpToCategory('others')}
-                className="min-h-[40px] hover:text-[#1E3A8A] dark:hover:text-blue-400 transition-colors cursor-pointer"
-              >
-                Anthropology
-              </button>
               <a
                 href="https://parvez.dev"
                 target="_blank"

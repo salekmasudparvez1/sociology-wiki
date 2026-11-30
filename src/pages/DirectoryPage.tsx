@@ -8,8 +8,10 @@ import {
   LogOut,
   Moon,
   Plus,
+  Quote,
   Search,
   ShieldCheck,
+  Sparkles,
   Sun,
   Trash2,
   X,
@@ -53,8 +55,10 @@ export function DirectoryPage({
 
   useEffect(() => {
     const paramCat = searchParams.get('category');
-    if (paramCat === 'all' || paramCat === 'classical' || paramCat === 'others') {
+    if (paramCat === 'all' || paramCat === 'classical') {
       onCategoryChange(paramCat);
+    } else if (paramCat === 'others') {
+      onCategoryChange('all');
     }
   }, [searchParams, onCategoryChange]);
 
@@ -177,7 +181,7 @@ export function DirectoryPage({
             </h1>
             {langMode === 'bilingual' && (
               <p className="mt-1 text-sm sm:text-base font-medium font-bengali text-[#4F46E5] dark:text-[#818CF8]">
-                সমাজবিজ্ঞানের ক্লাসিক্যাল ও সমকালীন চিন্তাবিদ — গ্রন্থাবলি ও বাংলা-ইংরেজি পরিভাষাসহ
+                সমাজবিজ্ঞানের ক্লাসিক্যাল চিন্তাবিদ — গ্রন্থাবলি, উদ্ধৃতি ও বাংলা-ইংরেজি পরিভাষাসহ
               </p>
             )}
             <p
@@ -250,9 +254,9 @@ export function DirectoryPage({
               <div
                 role="group"
                 aria-label="Filter thinkers by tradition"
-                className="grid grid-cols-3 sm:inline-flex items-center p-1 rounded-xl bg-stone-200/70 dark:bg-zinc-800/90"
+                className="grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl bg-stone-200/70 dark:bg-zinc-800/90"
               >
-                {(['all', 'classical', 'others'] as const).map((cat) => (
+                {(['all', 'classical'] as const).map((cat) => (
                   <button
                     key={cat}
                     type="button"
@@ -263,7 +267,7 @@ export function DirectoryPage({
                         : 'text-stone-600 dark:text-stone-300 hover:text-stone-950 dark:hover:text-white'
                     }`}
                   >
-                    {cat === 'all' ? 'All' : cat === 'classical' ? 'Classical' : 'Others'}
+                    {cat === 'all' ? 'All Thinkers' : 'Classical'}
                   </button>
                 ))}
               </div>
@@ -494,6 +498,16 @@ export function DirectoryPage({
             const summaryDisplay =
               langMode === 'bn' && thinker.summaryBn ? thinker.summaryBn : thinker.summary;
 
+            const uniqueConcepts = Array.from(
+              new Set(
+                thinker.topics.flatMap((t) =>
+                  langMode === 'bn' && t.keyConceptsBn && t.keyConceptsBn.length > 0
+                    ? t.keyConceptsBn
+                    : t.keyConcepts || []
+                )
+              )
+            ).slice(0, 5);
+
             return (
               <article
                 key={thinker.slug}
@@ -504,9 +518,7 @@ export function DirectoryPage({
                 <div className="p-4 sm:p-6 pb-4 flex-1 flex flex-col">
                   <div className="flex items-center justify-between gap-2 text-xs text-stone-500 dark:text-stone-400">
                     <div className="flex flex-wrap items-center gap-1.5 font-mono-tabular">
-                      <span>
-                        {thinker.category === 'classical' ? 'Classical' : 'Anthropology & Others'}
-                      </span>
+                      <span>{thinker.eraLabel || 'Classical Sociology'}</span>
                       <span aria-hidden="true">·</span>
                       <span>{thinker.lifespan}</span>
                       <span aria-hidden="true">·</span>
@@ -537,15 +549,16 @@ export function DirectoryPage({
                   </div>
 
                   <div className="mt-3.5 flex items-start gap-3.5">
-                    {optimizeImageUrl(thinker.imageUrl, { width: 160, height: 160 }) &&
+                    {optimizeImageUrl(thinker.imageUrl, { width: 180, height: 180 }) &&
                     !failedImages[thinker.slug] ? (
                       <img
-                        src={optimizeImageUrl(thinker.imageUrl, { width: 160, height: 160 })}
+                        src={optimizeImageUrl(thinker.imageUrl, { width: 180, height: 180 })}
                         alt={thinker.name}
+                        loading="lazy"
                         onError={() =>
                           setFailedImages((prev) => ({ ...prev, [thinker.slug]: true }))
                         }
-                        className="w-14 h-14 rounded-xl object-cover border border-stone-200 dark:border-zinc-700 shrink-0 bg-stone-100 dark:bg-zinc-800"
+                        className="w-16 h-16 rounded-xl object-cover border border-stone-200 dark:border-zinc-700 shrink-0 bg-stone-100 dark:bg-zinc-800 shadow-xs"
                       />
                     ) : (
                       <ThinkerMonogram name={thinker.name} motif={thinker.monogramMotif} size="sm" />
@@ -591,9 +604,42 @@ export function DirectoryPage({
                     </p>
                   )}
 
+                  {/* Key Quote Snippet */}
+                  {thinker.keyQuote && (
+                    <blockquote className="mt-3.5 pl-3 border-l-2 border-[#6366F1]/60 text-xs italic text-stone-600 dark:text-stone-300 leading-relaxed flex items-start gap-2">
+                      <Quote className="w-3.5 h-3.5 text-[#6366F1] shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>“{thinker.keyQuote}”</span>
+                    </blockquote>
+                  )}
+
+                  {/* Core Concepts & Influences Details */}
+                  {(uniqueConcepts.length > 0 || (thinker.influencedBy && thinker.influencedBy.length > 0)) && (
+                    <div className="mt-3.5 pt-3 border-t border-stone-200/80 dark:border-zinc-800 space-y-2 text-xs">
+                      {uniqueConcepts.length > 0 && (
+                        <div className="flex items-start gap-2">
+                          <Sparkles className="w-3.5 h-3.5 text-[#4F46E5] dark:text-[#818CF8] shrink-0 mt-0.5" aria-hidden="true" />
+                          <div className="text-stone-600 dark:text-stone-300 leading-snug font-bengali">
+                            <span className="font-semibold text-stone-800 dark:text-stone-200 mr-1">
+                              {langMode === 'bn' ? 'মূল ধারণা:' : 'Key Concepts:'}
+                            </span>
+                            {uniqueConcepts.join(' · ')}
+                          </div>
+                        </div>
+                      )}
+                      {thinker.influencedBy && thinker.influencedBy.length > 0 && (
+                        <div className="text-stone-500 dark:text-stone-400 leading-snug">
+                          <span className="font-semibold text-stone-700 dark:text-stone-300 mr-1">
+                            Influenced by:
+                          </span>
+                          {thinker.influencedBy.join(', ')}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Major Books Name List on Every Thinker Card */}
                   {thinker.notableWorks && thinker.notableWorks.length > 0 && (
-                    <div className="mt-4 pt-3.5 border-t border-stone-200/80 dark:border-zinc-800">
+                    <div className="mt-3.5 pt-3 border-t border-stone-200/80 dark:border-zinc-800">
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-stone-500 dark:text-stone-400 mb-2">
                         <BookOpen className="w-3.5 h-3.5 text-[#9A3412] dark:text-amber-400" aria-hidden="true" />
                         <span>
@@ -648,7 +694,7 @@ export function DirectoryPage({
                         <li key={topic.slug}>
                           <Link
                             to={`/thinkers/${thinker.slug}/topics/${topic.slug}`}
-                            className="group flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 min-h-[58px] hover:bg-stone-100/80 dark:hover:bg-zinc-800/60 active:bg-stone-200/70 dark:active:bg-zinc-800 active:scale-[0.99] transition-all focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1E3A8A]"
+                            className="group flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 min-h-[60px] hover:bg-stone-100/80 dark:hover:bg-zinc-800/60 active:bg-stone-200/70 dark:active:bg-zinc-800 active:scale-[0.99] transition-all focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1E3A8A]"
                           >
                             <div className="min-w-0">
                               <div className="text-sm font-semibold text-stone-900 dark:text-stone-100 group-hover:text-[#1E3A8A] dark:group-hover:text-blue-400 transition-colors">
@@ -663,6 +709,17 @@ export function DirectoryPage({
                                 {langMode === 'bn' && topic.subtitleBn
                                   ? topic.subtitleBn
                                   : topic.subtitle || topic.summary}
+                              </div>
+                              <div className="mt-1 flex items-center gap-2 text-[11px] font-mono-tabular text-stone-400 dark:text-stone-500">
+                                {topic.publishedYear && <span>{topic.publishedYear}</span>}
+                                {topic.publishedYear && <span aria-hidden="true">·</span>}
+                                <span>{topic.readingMinutes || 4} min read</span>
+                                {topic.sections.length > 0 && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{topic.sections.length} sections</span>
+                                  </>
+                                )}
                               </div>
                             </div>
                             <ArrowUpRight

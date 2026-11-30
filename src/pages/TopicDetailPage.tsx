@@ -176,8 +176,15 @@ export function TopicDetailPage() {
   const sectionAnchors = topic.sections.map((sec, i) => ({
     id: `section-${i + 1}`,
     number: i + 1,
-    heading: sec.heading,
+    heading: langMode === 'bn' && sec.headingBn ? sec.headingBn : sec.heading,
   }));
+
+  const currentTopicIndex = thinker.topics.findIndex((t) => t.slug === topic.slug);
+  const prevTopic = currentTopicIndex > 0 ? thinker.topics[currentTopicIndex - 1] : null;
+  const nextTopic =
+    currentTopicIndex >= 0 && currentTopicIndex < thinker.topics.length - 1
+      ? thinker.topics[currentTopicIndex + 1]
+      : null;
 
   const glossaryOffset = topic.keyTerms && topic.keyTerms.length > 0 ? 1 : 0;
   const booksOffset = thinker.notableWorks && thinker.notableWorks.length > 0 ? 1 : 0;
@@ -753,38 +760,73 @@ export function TopicDetailPage() {
 
           {/* Numbered Encyclopedic Sections */}
           <div className="mt-8 space-y-8">
-            {topic.sections.map((section, idx) => (
-              <section key={idx} id={`section-${idx + 1}`} className="scroll-mt-24">
-                <h2 className="font-editorial text-2xl font-semibold text-stone-900 dark:text-stone-50 border-b border-stone-200 dark:border-zinc-800 pb-1.5 mb-3.5">
-                  <span className="font-mono-tabular text-base text-stone-400 mr-2">
-                    {idx + 1 + glossaryOffset}.
-                  </span>
-                  {section.heading}
-                </h2>
-                <p
-                  className="leading-[1.8] text-stone-800 dark:text-stone-200 whitespace-pre-line"
-                  style={{ fontSize: `${1 * fontScale}rem` }}
-                >
-                  {section.content}
-                </p>
+            {topic.sections.map((section, idx) => {
+              const primaryHeading =
+                langMode === 'bn' && section.headingBn ? section.headingBn : section.heading;
+              const pairedHeadingBn =
+                langMode === 'bilingual' && section.headingBn
+                  ? section.headingBn
+                  : langMode === 'bn' && section.headingBn
+                    ? section.heading
+                    : null;
+              const primaryContent =
+                langMode === 'bn' && section.contentBn ? section.contentBn : section.content;
 
-                {section.quote?.text && (
-                  <blockquote className="my-6 py-4 border-y border-stone-200 dark:border-zinc-800 text-center px-4 sm:px-8">
-                    <p
-                      className="font-editorial italic text-stone-800 dark:text-stone-100 leading-relaxed"
-                      style={{ fontSize: `${1.12 * fontScale}rem` }}
-                    >
-                      “{section.quote.text}”
-                    </p>
-                    {section.quote.attribution && (
-                      <footer className="mt-2 text-xs text-stone-500 dark:text-stone-400">
-                        — {section.quote.attribution}
-                      </footer>
+              return (
+                <section key={idx} id={`section-${idx + 1}`} className="scroll-mt-24">
+                  <h2 className="font-editorial text-xl sm:text-2xl font-semibold text-stone-900 dark:text-stone-50 border-b border-stone-200 dark:border-zinc-800 pb-1.5 mb-3.5">
+                    <span className="font-mono-tabular text-base text-stone-400 mr-2">
+                      {idx + 1 + glossaryOffset}.
+                    </span>
+                    <span className={langMode === 'bn' ? 'font-bengali' : ''}>{primaryHeading}</span>
+                    {pairedHeadingBn && (
+                      <span className="block sm:inline sm:ml-2.5 text-sm sm:text-base font-medium font-bengali text-[#1E3A8A] dark:text-blue-400">
+                        ({pairedHeadingBn})
+                      </span>
                     )}
-                  </blockquote>
-                )}
-              </section>
-            ))}
+                  </h2>
+
+                  <p
+                    className={`leading-[1.8] text-stone-800 dark:text-stone-200 whitespace-pre-line ${
+                      langMode === 'bn' && section.contentBn ? 'font-bengali' : ''
+                    }`}
+                    style={{ fontSize: `${1 * fontScale}rem` }}
+                  >
+                    {primaryContent}
+                  </p>
+
+                  {langMode === 'bilingual' && section.contentBn && (
+                    <div className="mt-4 p-4 rounded-xl border border-stone-200 dark:border-zinc-800 bg-stone-100/70 dark:bg-zinc-900/50">
+                      <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mb-1.5 font-bengali">
+                        বাংলা বিশ্লেষণ {section.headingBn ? `· ${section.headingBn}` : ''}
+                      </div>
+                      <p
+                        className="font-bengali leading-[1.8] text-stone-800 dark:text-stone-200 whitespace-pre-line"
+                        style={{ fontSize: `${0.95 * fontScale}rem` }}
+                      >
+                        {section.contentBn}
+                      </p>
+                    </div>
+                  )}
+
+                  {section.quote?.text && (
+                    <blockquote className="my-6 py-4 border-y border-stone-200 dark:border-zinc-800 text-center px-4 sm:px-8">
+                      <p
+                        className="font-editorial italic text-stone-800 dark:text-stone-100 leading-relaxed"
+                        style={{ fontSize: `${1.12 * fontScale}rem` }}
+                      >
+                        “{section.quote.text}”
+                      </p>
+                      {section.quote.attribution && (
+                        <footer className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+                          — {section.quote.attribution}
+                        </footer>
+                      )}
+                    </blockquote>
+                  )}
+                </section>
+              );
+            })}
           </div>
 
           {thinker.keyQuote && !topic.sections.some((s) => s.quote?.text) && (
@@ -878,8 +920,10 @@ export function TopicDetailPage() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-stone-600 dark:text-stone-400 line-clamp-2">
-                      {otherTopic.summary}
+                    <p className="mt-1 text-xs text-stone-600 dark:text-stone-400 line-clamp-2 font-bengali">
+                      {langMode === 'bn' && otherTopic.summaryBn
+                        ? otherTopic.summaryBn
+                        : otherTopic.summary}
                     </p>
                   </Link>
                 ))}
@@ -888,13 +932,42 @@ export function TopicDetailPage() {
                 className="p-4 rounded-xl border border-stone-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-900/50 hover:border-stone-400 dark:hover:border-zinc-600 transition-colors"
               >
                 <div className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                  Browse All Sociology Thinkers
+                  Browse All Classical Thinkers
                 </div>
                 <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
-                  Return to the complete classical and contemporary directory.
+                  Return to the complete classical sociology directory.
                 </p>
               </Link>
             </div>
+
+            {(prevTopic || nextTopic) && (
+              <div className="mt-6 pt-6 border-t border-stone-200 dark:border-zinc-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                {prevTopic ? (
+                  <Link
+                    to={`/thinkers/${thinker.slug}/topics/${prevTopic.slug}`}
+                    className="inline-flex items-center gap-2 px-4 py-3 min-h-[48px] rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#1A1C21] text-xs font-medium text-stone-700 dark:text-stone-200 hover:border-[#1E3A8A]"
+                  >
+                    <ArrowLeft className="w-4 h-4 shrink-0" />
+                    <span className="truncate">
+                      Previous: {langMode === 'bn' && prevTopic.titleBn ? prevTopic.titleBn : prevTopic.title}
+                    </span>
+                  </Link>
+                ) : (
+                  <div />
+                )}
+                {nextTopic && (
+                  <Link
+                    to={`/thinkers/${thinker.slug}/topics/${nextTopic.slug}`}
+                    className="inline-flex items-center justify-end gap-2 px-4 py-3 min-h-[48px] rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#1A1C21] text-xs font-medium text-stone-700 dark:text-stone-200 hover:border-[#1E3A8A]"
+                  >
+                    <span className="truncate">
+                      Next: {langMode === 'bn' && nextTopic.titleBn ? nextTopic.titleBn : nextTopic.title}
+                    </span>
+                    <ChevronRight className="w-4 h-4 shrink-0" />
+                  </Link>
+                )}
+              </div>
+            )}
           </section>
         </main>
 

@@ -125,7 +125,13 @@ export function TopicEditorModal({
     }
 
     const cleanedSections = sections
-      .map((s) => ({ heading: s.heading.trim(), content: s.content.trim(), quote: s.quote }))
+      .map((s) => ({
+        heading: s.heading.trim(),
+        headingBn: s.headingBn?.trim() || '',
+        content: s.content.trim(),
+        contentBn: s.contentBn?.trim() || '',
+        quote: s.quote,
+      }))
       .filter((s) => s.heading && s.content);
 
     const payload: CreateTopicInput = {
@@ -348,7 +354,7 @@ export function TopicEditorModal({
                     type="text"
                     value={section.heading}
                     onChange={(e) => updateSection(idx, { heading: e.target.value })}
-                    placeholder={`Section ${idx + 1} Heading`}
+                    placeholder={`Section ${idx + 1} Heading (English)`}
                     className="flex-1 px-3 py-1.5 text-sm font-medium rounded-md border border-stone-300 dark:border-zinc-700 bg-[#FBF9F5] dark:bg-zinc-950 text-stone-900 dark:text-stone-100"
                   />
                   {sections.length > 1 && (
@@ -362,12 +368,26 @@ export function TopicEditorModal({
                     </button>
                   )}
                 </div>
+                <input
+                  type="text"
+                  value={section.headingBn || ''}
+                  onChange={(e) => updateSection(idx, { headingBn: e.target.value })}
+                  placeholder={`অনুচ্ছেদ ${idx + 1} শিরোনাম (বাংলা — ঐচ্ছিক)`}
+                  className="w-full px-3 py-1.5 text-sm font-bengali rounded-md border border-stone-300 dark:border-zinc-700 bg-[#FBF9F5] dark:bg-zinc-950 text-stone-900 dark:text-stone-100"
+                />
                 <textarea
                   rows={3}
                   value={section.content}
                   onChange={(e) => updateSection(idx, { content: e.target.value })}
-                  placeholder="Write detailed encyclopedic prose..."
+                  placeholder="Write detailed encyclopedic prose (English)..."
                   className="w-full px-3 py-2 text-sm rounded-md border border-stone-300 dark:border-zinc-700 bg-[#FBF9F5] dark:bg-zinc-950 text-stone-900 dark:text-stone-100"
+                />
+                <textarea
+                  rows={2}
+                  value={section.contentBn || ''}
+                  onChange={(e) => updateSection(idx, { contentBn: e.target.value })}
+                  placeholder="বাংলায় বিস্তারিত ব্যাখ্যা (ঐচ্ছিক)..."
+                  className="w-full px-3 py-2 text-sm font-bengali rounded-md border border-stone-300 dark:border-zinc-700 bg-[#FBF9F5] dark:bg-zinc-950 text-stone-900 dark:text-stone-100"
                 />
               </div>
             ))}

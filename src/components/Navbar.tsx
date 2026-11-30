@@ -74,17 +74,6 @@ export function Navbar({ activeCategory, onSelectCategory, onOpenAddModal }: Nav
           >
             Classical
           </button>
-          <button
-            type="button"
-            onClick={() => handleCategoryNav('others')}
-            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-              location.pathname === '/' && activeCategory === 'others'
-                ? 'border-[#1E3A8A] dark:border-blue-400 text-stone-950 dark:text-white'
-                : 'border-transparent hover:text-stone-950 dark:hover:text-white'
-            }`}
-          >
-            Others
-          </button>
           <Link
             to="/thinkers/karl-marx/topics/historical-materialism"
             className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
@@ -158,13 +147,6 @@ export function Navbar({ activeCategory, onSelectCategory, onOpenAddModal }: Nav
             className="w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm font-medium text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
           >
             Classical
-          </button>
-          <button
-            type="button"
-            onClick={() => handleCategoryNav('others')}
-            className="w-full text-left px-3 py-2.5 min-h-[44px] rounded-md text-sm font-medium text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
-          >
-            Anthropology &amp; Others
           </button>
           <a
             href="https://parvez.dev"

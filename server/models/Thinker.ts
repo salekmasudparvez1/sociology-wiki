@@ -10,6 +10,9 @@ import type {
   Topic,
 } from '../../shared/types.ts';
 import { isMongoReady } from '../config/database.ts';
+import { REMOVED_SEED_SLUGS } from '../data/seedThinkers.ts';
+import { getImageKitStatus } from '../utils/imagekit.ts';
+import { seedPortraitToImageKit } from '../utils/portraitSeeder.ts';
 
 const { Schema } = mongoose;
 
@@ -175,36 +178,106 @@ function buildAutoTerms(enConcepts: string[], bnConcepts: string[]): BilingualTe
   }));
 }
 
+function mergeTopicsWithSeed(existingTopics: Topic[], seedTopics: Topic[]): Topic[] {
+  const merged = seedTopics.map((seedTopic) => {
+    const existing = existingTopics.find((t) => t.slug === seedTopic.slug);
+    if (!existing) return seedTopic;
+    return {
+      ...seedTopic,
+      imageUrl: existing.imageUrl || seedTopic.imageUrl || '',
+      imageFileId: existing.imageFileId || seedTopic.imageFileId || '',
+      createdBy: existing.createdBy || seedTopic.createdBy || '',
+    };
+  });
+
+  // Preserve any custom user-added topics attached to a seeded thinker
+  for (const existingTopic of existingTopics) {
+    if (!seedTopics.some((st) => st.slug === existingTopic.slug)) {
+      merged.push(existingTopic);
+    }
+  }
+  return merged;
+}
+
+function needsSeedSync(existing: Thinker, seed: Thinker): boolean {
+  if (!existing.nameBn || !existing.traditionBn || !existing.summaryBn || !existing.keyQuote) {
+    return true;
+  }
+  if (existing.notableWorks.length < seed.notableWorks.length) return true;
+  if (existing.influencedBy.length < seed.influencedBy.length) return true;
+  if (existing.topics.length < seed.topics.length) return true;
+  for (const seedTopic of seed.topics) {
+    const match = existing.topics.find((t) => t.slug === seedTopic.slug);
+    if (!match) return true;
+    const hasAllBnSections = seedTopic.sections.every((ss, idx) =>
+      Boolean(match.sections?.[idx]?.headingBn && match.sections?.[idx]?.contentBn)
+    );
+    if (!hasAllBnSections) return true;
+  }
+  return false;
+}
+
+let portraitSeedAttempted = false;
+
 export const ThinkerRepository = {
   async ensureSeeded(seedData: Thinker[]): Promise<void> {
+    const removedSet = new Set<string>(REMOVED_SEED_SLUGS);
+
     if (isMongoReady()) {
+      // Remove deprecated seeded 'others' thinkers while preserving any user-created custom thinkers
+      await ThinkerModel.deleteMany({
+        isCustom: false,
+        $or: [{ category: 'others' }, { slug: { $in: [...removedSet] } }],
+      });
+
       const existingCount = await ThinkerModel.countDocuments();
       if (existingCount === 0) {
         await ThinkerModel.insertMany(seedData);
       } else {
         for (const seed of seedData) {
           const existing = await ThinkerModel.findOne({ slug: seed.slug });
-          if (existing && (!existing.nameBn || existing.notableWorks.length < seed.notableWorks.length)) {
-            existing.nameBn = existing.nameBn || seed.nameBn;
-            existing.traditionBn = existing.traditionBn || seed.traditionBn;
-            existing.summaryBn = existing.summaryBn || seed.summaryBn;
-            if (existing.notableWorks.length < seed.notableWorks.length) {
-              existing.notableWorks = seed.notableWorks;
-            }
-            existing.topics = existing.topics.map((t) => {
-              const seedTopic = seed.topics.find((st) => st.slug === t.slug);
-              if (!seedTopic) return t;
-              return {
-                ...t,
-                titleBn: t.titleBn || seedTopic.titleBn,
-                subtitleBn: t.subtitleBn || seedTopic.subtitleBn,
-                summaryBn: t.summaryBn || seedTopic.summaryBn,
-                keyConceptsBn: t.keyConceptsBn?.length ? t.keyConceptsBn : seedTopic.keyConceptsBn,
-                keyTerms: t.keyTerms?.length ? t.keyTerms : seedTopic.keyTerms,
-              };
-            });
+          if (!existing) {
+            await ThinkerModel.create(seed);
+            continue;
+          }
+          if (needsSeedSync(existing.toObject() as Thinker, seed)) {
+            existing.nameBn = seed.nameBn || existing.nameBn;
+            existing.tradition = seed.tradition;
+            existing.traditionBn = seed.traditionBn || existing.traditionBn;
+            existing.summary = seed.summary;
+            existing.summaryBn = seed.summaryBn || existing.summaryBn;
+            existing.notableWorks = seed.notableWorks;
+            existing.influencedBy = seed.influencedBy;
+            existing.keyQuote = seed.keyQuote || existing.keyQuote;
+            existing.topics = mergeTopicsWithSeed(existing.topics, seed.topics);
             await existing.save();
           }
+        }
+      }
+
+      if (!portraitSeedAttempted && getImageKitStatus().configured) {
+        portraitSeedAttempted = true;
+        const missingPortraits = await ThinkerModel.find({
+          slug: { $in: seedData.map((s) => s.slug) },
+          $or: [
+            { imageUrl: { $exists: false } },
+            { imageUrl: '' },
+            { imageUrl: { $not: /ik\.imagekit\.io/ } },
+          ],
+        }).select('slug');
+
+        if (missingPortraits.length > 0) {
+          await Promise.allSettled(
+            missingPortraits.map(async (doc) => {
+              const uploaded = await seedPortraitToImageKit(doc.slug);
+              if (uploaded) {
+                await ThinkerModel.updateOne(
+                  { slug: doc.slug },
+                  { $set: { imageUrl: uploaded.url, imageFileId: uploaded.fileId } }
+                );
+              }
+            })
+          );
         }
       }
       return;
@@ -212,7 +285,7 @@ export const ThinkerRepository = {
 
     const existing = await readLocalStore();
     if (existing.length === 0) {
-      const validated = seedData.map((entry) => {
+      let seededList = seedData.map((entry) => {
         const now = new Date().toISOString();
         return validateWithMongooseSchema({
           ...entry,
@@ -220,44 +293,100 @@ export const ThinkerRepository = {
           updatedAt: entry.updatedAt || now,
         });
       });
-      await writeLocalStore(validated);
+
+      if (!portraitSeedAttempted && getImageKitStatus().configured) {
+        portraitSeedAttempted = true;
+        const uploads = await Promise.allSettled(
+          seededList.map(async (entry) => ({
+            slug: entry.slug,
+            uploaded: await seedPortraitToImageKit(entry.slug),
+          }))
+        );
+        seededList = seededList.map((entry) => {
+          const hit = uploads.find(
+            (u) => u.status === 'fulfilled' && u.value.slug === entry.slug && u.value.uploaded
+          );
+          if (hit && hit.status === 'fulfilled' && hit.value.uploaded) {
+            return validateWithMongooseSchema({
+              ...entry,
+              imageUrl: hit.value.uploaded.url,
+              imageFileId: hit.value.uploaded.fileId,
+            });
+          }
+          return entry;
+        });
+      }
+
+      await writeLocalStore(seededList);
       return;
     }
 
-    // Enrich existing seeded records with bilingual Bangla fields without removing custom entries
     let changed = false;
-    const enriched = existing.map((item) => {
-      const seedMatch = seedData.find((s) => s.slug === item.slug);
-      if (!seedMatch || (item.nameBn && item.notableWorks.length >= seedMatch.notableWorks.length)) {
-        return item;
-      }
-      changed = true;
-      return validateWithMongooseSchema({
-        ...item,
-        nameBn: item.nameBn || seedMatch.nameBn,
-        traditionBn: item.traditionBn || seedMatch.traditionBn,
-        summaryBn: item.summaryBn || seedMatch.summaryBn,
-        notableWorks:
-          item.notableWorks.length < seedMatch.notableWorks.length
-            ? seedMatch.notableWorks
-            : item.notableWorks,
-        topics: item.topics.map((t) => {
-          const st = seedMatch.topics.find((x) => x.slug === t.slug);
-          if (!st) return t;
-          return {
-            ...t,
-            titleBn: t.titleBn || st.titleBn,
-            subtitleBn: t.subtitleBn || st.subtitleBn,
-            summaryBn: t.summaryBn || st.summaryBn,
-            keyConceptsBn: t.keyConceptsBn?.length ? t.keyConceptsBn : st.keyConceptsBn,
-            keyTerms: t.keyTerms?.length ? t.keyTerms : st.keyTerms,
-          };
-        }),
-      });
+    // Purge non-custom 'others' thinkers while keeping user-created thinkers
+    let nextList = existing.filter((item) => {
+      const shouldRemove =
+        !item.isCustom && (item.category === 'others' || removedSet.has(item.slug));
+      if (shouldRemove) changed = true;
+      return !shouldRemove;
     });
 
+    // Ensure all 6 classical thinkers exist and have enriched bilingual topics
+    for (const seed of seedData) {
+      const idx = nextList.findIndex((item) => item.slug === seed.slug);
+      if (idx === -1) {
+        changed = true;
+        const now = new Date().toISOString();
+        nextList.push(validateWithMongooseSchema({ ...seed, createdAt: now, updatedAt: now }));
+      } else if (needsSeedSync(nextList[idx], seed)) {
+        changed = true;
+        nextList[idx] = validateWithMongooseSchema({
+          ...nextList[idx],
+          nameBn: seed.nameBn || nextList[idx].nameBn,
+          tradition: seed.tradition,
+          traditionBn: seed.traditionBn || nextList[idx].traditionBn,
+          summary: seed.summary,
+          summaryBn: seed.summaryBn || nextList[idx].summaryBn,
+          notableWorks: seed.notableWorks,
+          influencedBy: seed.influencedBy,
+          keyQuote: seed.keyQuote || nextList[idx].keyQuote,
+          topics: mergeTopicsWithSeed(nextList[idx].topics, seed.topics),
+          updatedAt: new Date().toISOString(),
+        });
+      }
+    }
+
+    if (!portraitSeedAttempted && getImageKitStatus().configured) {
+      portraitSeedAttempted = true;
+      const targets = nextList.filter(
+        (item) =>
+          seedData.some((s) => s.slug === item.slug) &&
+          (!item.imageUrl || !item.imageUrl.includes('ik.imagekit.io'))
+      );
+      if (targets.length > 0) {
+        const results = await Promise.allSettled(
+          targets.map(async (item) => ({
+            slug: item.slug,
+            uploaded: await seedPortraitToImageKit(item.slug),
+          }))
+        );
+        for (const res of results) {
+          if (res.status === 'fulfilled' && res.value.uploaded) {
+            const targetIdx = nextList.findIndex((item) => item.slug === res.value.slug);
+            if (targetIdx !== -1) {
+              changed = true;
+              nextList[targetIdx] = validateWithMongooseSchema({
+                ...nextList[targetIdx],
+                imageUrl: res.value.uploaded.url,
+                imageFileId: res.value.uploaded.fileId,
+              });
+            }
+          }
+        }
+      }
+    }
+
     if (changed) {
-      await writeLocalStore(enriched);
+      await writeLocalStore(nextList);
     }
   },
 
