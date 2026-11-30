@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.tsx';
+import { NotificationProvider } from './context/NotificationContext.tsx';
 import { PortalProvider } from './context/PortalContext.tsx';
 import { ReaderProvider } from './context/ReaderContext.tsx';
 import { Navbar } from './components/Navbar.tsx';
@@ -15,6 +16,9 @@ import { BackToTop } from './components/BackToTop.tsx';
 import { AddThinkerModal } from './components/AddThinkerModal.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
 import { AdminRbacPanel } from './components/AdminRbacPanel.tsx';
+import { NotificationAnnouncementBanner } from './components/NotificationAnnouncementBanner.tsx';
+import { OfflineIndicator } from './components/OfflineIndicator.tsx';
+import { PWAInstallBanner } from './components/PWAInstallBanner.tsx';
 import { DirectoryPage } from './pages/DirectoryPage.tsx';
 import { TopicDetailPage } from './pages/TopicDetailPage.tsx';
 
@@ -67,6 +71,9 @@ function AppShell() {
           setRefreshSignal((n) => n + 1);
         }}
       />
+      <NotificationAnnouncementBanner />
+      <PWAInstallBanner />
+      <OfflineIndicator />
     </div>
   );
 }
@@ -75,11 +82,13 @@ export default function App() {
   return (
     <AuthProvider>
       <PortalProvider>
-        <ReaderProvider>
-          <BrowserRouter>
-            <AppShell />
-          </BrowserRouter>
-        </ReaderProvider>
+        <NotificationProvider>
+          <ReaderProvider>
+            <BrowserRouter>
+              <AppShell />
+            </BrowserRouter>
+          </ReaderProvider>
+        </NotificationProvider>
       </PortalProvider>
     </AuthProvider>
   );

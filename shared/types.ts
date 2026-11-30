@@ -149,6 +149,30 @@ export interface PortalConfigResponse {
   newsItems: MarqueeNewsItem[];
 }
 
+export interface AppNotification {
+  id: string;
+  title: string;
+  titleBn?: string;
+  message?: string;
+  messageBn?: string;
+  tag?: string;
+  url: string;
+  announceVoice?: boolean;
+  createdBy?: string;
+  createdAt: string;
+}
+
+export interface CreateNotificationInput {
+  title: string;
+  titleBn?: string;
+  message?: string;
+  messageBn?: string;
+  tag?: string;
+  url: string;
+  announceVoice?: boolean;
+  alsoAddToNews?: boolean;
+}
+
 export interface AuthUser {
   id: string;
   name: string;

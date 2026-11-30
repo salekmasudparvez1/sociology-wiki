@@ -1,7 +1,9 @@
 import type {
+  AppNotification,
   AuthResponse,
   AuthStatusResponse,
   AuthUser,
+  CreateNotificationInput,
   CreateThinkerInput,
   CreateTopicInput,
   ImageKitStatusResponse,
@@ -271,7 +273,14 @@ export const portalApi = {
   },
 
   async createNews(
-    payload: { title: string; titleBn?: string; tag?: string; linkUrl?: string; isActive?: boolean },
+    payload: {
+      title: string;
+      titleBn?: string;
+      tag?: string;
+      linkUrl?: string;
+      isActive?: boolean;
+      broadcastNotification?: boolean;
+    },
     token: string
   ): Promise<PortalConfigResponse> {
     const res = await fetch('/api/portal/news', {
@@ -301,6 +310,37 @@ export const portalApi = {
       headers: { Authorization: `Bearer ${token}` },
     });
     return await handleResponse<PortalConfigResponse>(res);
+  },
+};
+
+export const notificationsApi = {
+  async list(): Promise<AppNotification[]> {
+    const res = await fetch('/api/notifications');
+    const data = await handleResponse<{ notifications: AppNotification[] }>(res);
+    return data.notifications;
+  },
+
+  async create(
+    payload: CreateNotificationInput,
+    token: string
+  ): Promise<{ notification: AppNotification; portalConfig?: PortalConfigResponse }> {
+    const res = await fetch('/api/notifications', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(payload),
+    });
+    return await handleResponse<{
+      notification: AppNotification;
+      portalConfig?: PortalConfigResponse;
+    }>(res);
+  },
+
+  async remove(id: string, token: string): Promise<void> {
+    const res = await fetch(`/api/notifications/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    await handleResponse<{ deleted: boolean }>(res);
   },
 };
 

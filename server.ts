@@ -6,10 +6,12 @@ import middie from '@fastify/middie';
 import fastifyStatic from '@fastify/static';
 import { connectDatabase } from './server/config/database.ts';
 import { SEED_THINKERS } from './server/data/seedThinkers.ts';
+import { NotificationRepository } from './server/models/Notification.ts';
 import { PortalConfigRepository } from './server/models/PortalConfig.ts';
 import { ThinkerRepository } from './server/models/Thinker.ts';
 import { authRoutes } from './server/routes/authRoutes.ts';
 import { imageRoutes } from './server/routes/imageRoutes.ts';
+import { notificationRoutes } from './server/routes/notificationRoutes.ts';
 import { portalRoutes } from './server/routes/portalRoutes.ts';
 import { thinkerRoutes } from './server/routes/thinkerRoutes.ts';
 
@@ -20,6 +22,7 @@ async function bootstrap() {
   const dbStatus = await connectDatabase();
   await ThinkerRepository.ensureSeeded(SEED_THINKERS);
   await PortalConfigRepository.ensureSeeded();
+  await NotificationRepository.ensureSeeded();
 
   const fastify = Fastify({
     logger: false,
@@ -28,6 +31,7 @@ async function bootstrap() {
 
   await fastify.register(authRoutes, { prefix: '/api' });
   await fastify.register(imageRoutes, { prefix: '/api' });
+  await fastify.register(notificationRoutes, { prefix: '/api' });
   await fastify.register(portalRoutes, { prefix: '/api' });
   await fastify.register(thinkerRoutes, { prefix: '/api' });
 

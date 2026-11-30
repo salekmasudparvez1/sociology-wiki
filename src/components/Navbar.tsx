@@ -16,6 +16,8 @@ import { usePortal } from '../context/PortalContext.tsx';
 import { useReader } from '../context/ReaderContext.tsx';
 import { BrandLogo } from './BrandLogo.tsx';
 import { NewsMarquee } from './NewsMarquee.tsx';
+import { NotificationBell } from './NotificationBell.tsx';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
 
 interface NavbarProps {
   activeCategory?: string;
@@ -134,8 +136,10 @@ export function Navbar({ activeCategory = 'all', onSelectCategory, onOpenAddModa
             )}
           </nav>
 
-          {/* Zone 3: Primary Action + Mobile Menu Trigger */}
+          {/* Zone 3: Primary Action, Notifications, Install & Mobile Menu Trigger */}
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton variant="header" />
+            <NotificationBell />
             <button
               type="button"
               onClick={handleAddClick}
@@ -195,6 +199,7 @@ export function Navbar({ activeCategory = 'all', onSelectCategory, onOpenAddModa
                 Sign In / Register / Admin
               </button>
             )}
+            <PWAInstallButton variant="drawer" onAction={() => setMobileOpen(false)} />
             <a
               href="https://parvez.dev"
               target="_blank"

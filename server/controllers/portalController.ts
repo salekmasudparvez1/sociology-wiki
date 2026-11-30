@@ -1,5 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { NotificationRepository } from '../models/Notification.ts';
 import { PortalConfigRepository } from '../models/PortalConfig.ts';
+import { notificationHub } from '../utils/notificationHub.ts';
 
 function sanitizeString(value: unknown, maxLen: number): string {
   if (typeof value !== 'string') return '';
@@ -108,6 +110,7 @@ export const portalController = {
     const rawLink = typeof body.linkUrl === 'string' ? body.linkUrl.trim() : '';
     const linkUrl = rawLink ? sanitizeSafeLink(rawLink) : '';
     const isActive = typeof body.isActive === 'boolean' ? body.isActive : true;
+    const broadcastNotification = Boolean(body.broadcastNotification);
 
     if (!title) {
       return reply.code(400).send({ error: 'News headline is required.' });
@@ -125,6 +128,19 @@ export const portalController = {
       linkUrl,
       isActive,
     });
+
+    if (broadcastNotification && isActive) {
+      const notif = await NotificationRepository.create({
+        title,
+        titleBn,
+        tag,
+        url: linkUrl || '/',
+        announceVoice: true,
+        createdBy: request.authUser?.id || 'admin',
+      });
+      notificationHub.broadcast('notification', notif);
+    }
+
     return reply.code(201).send(config);
   },
 
