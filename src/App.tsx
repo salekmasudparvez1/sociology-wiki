@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.tsx';
+import { PortalProvider } from './context/PortalContext.tsx';
 import { ReaderProvider } from './context/ReaderContext.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { MobileBottomBar } from './components/MobileBottomBar.tsx';
@@ -18,7 +19,7 @@ import { DirectoryPage } from './pages/DirectoryPage.tsx';
 import { TopicDetailPage } from './pages/TopicDetailPage.tsx';
 
 function AppShell() {
-  const [activeCategory, setActiveCategory] = useState<'all' | 'classical' | 'others'>('all');
+  const [activeCategory, setActiveCategory] = useState<string>('all');
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [refreshSignal, setRefreshSignal] = useState(0);
 
@@ -73,11 +74,13 @@ function AppShell() {
 export default function App() {
   return (
     <AuthProvider>
-      <ReaderProvider>
-        <BrowserRouter>
-          <AppShell />
-        </BrowserRouter>
-      </ReaderProvider>
+      <PortalProvider>
+        <ReaderProvider>
+          <BrowserRouter>
+            <AppShell />
+          </BrowserRouter>
+        </ReaderProvider>
+      </PortalProvider>
     </AuthProvider>
   );
 }

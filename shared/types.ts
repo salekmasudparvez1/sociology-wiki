@@ -1,4 +1,4 @@
-export type ThinkerCategory = 'classical' | 'others';
+export type ThinkerCategory = string;
 
 export type UserRole = 'admin' | 'user';
 
@@ -123,6 +123,30 @@ export interface CreateThinkerInput {
   imageUrl?: string;
   imageFileId?: string;
   topics: CreateTopicInput[];
+}
+
+export interface NavMenuItem {
+  id: string;
+  label: string;
+  labelBn?: string;
+  slug: string;
+  order: number;
+  isActive: boolean;
+}
+
+export interface MarqueeNewsItem {
+  id: string;
+  title: string;
+  titleBn?: string;
+  tag?: string;
+  linkUrl?: string;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+export interface PortalConfigResponse {
+  menuItems: NavMenuItem[];
+  newsItems: MarqueeNewsItem[];
 }
 
 export interface AuthUser {

@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.tsx';
 
 interface MobileBottomBarProps {
-  activeCategory: 'all' | 'classical' | 'others';
-  onSelectCategory: (category: 'all' | 'classical' | 'others') => void;
+  activeCategory: string;
+  onSelectCategory: (category: string) => void;
   onOpenAddModal: () => void;
 }
 
@@ -17,9 +17,9 @@ export function MobileBottomBar({
   const navigate = useNavigate();
   const { user, openAuthModal } = useAuth();
 
-  const handleCategory = (cat: 'all' | 'classical') => {
+  const handleCategory = (cat: string) => {
     if (location.pathname !== '/') {
-      navigate(cat === 'all' ? '/' : `/?category=${cat}`);
+      navigate(cat === 'all' ? '/' : `/?category=${encodeURIComponent(cat)}`);
     } else {
       onSelectCategory(cat);
       window.scrollTo({ top: 0, behavior: 'smooth' });

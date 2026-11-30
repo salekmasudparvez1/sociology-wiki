@@ -8,6 +8,7 @@ import type {
   ThinkerCategory,
 } from '../../shared/types.ts';
 import { useAuth } from '../context/AuthContext.tsx';
+import { usePortal } from '../context/PortalContext.tsx';
 import { thinkersApi } from '../services/api.ts';
 import { ImageUploadField } from './ImageUploadField.tsx';
 
@@ -73,12 +74,15 @@ const MOTIFS: { value: MonogramMotif; label: string }[] = [
 
 export function AddThinkerModal({ open, onClose, onCreated }: AddThinkerModalProps) {
   const { token, openAuthModal } = useAuth();
+  const { activeMenuItems } = usePortal();
 
   const [name, setName] = useState('');
   const [nameBn, setNameBn] = useState('');
   const [lifespan, setLifespan] = useState('');
   const [nationality, setNationality] = useState('');
-  const [category, setCategory] = useState<ThinkerCategory>('classical');
+  const [category, setCategory] = useState<ThinkerCategory>(
+    activeMenuItems[0]?.slug || 'classical'
+  );
   const [tradition, setTradition] = useState('');
   const [traditionBn, setTraditionBn] = useState('');
   const [summary, setSummary] = useState('');
@@ -369,8 +373,16 @@ export function AddThinkerModal({ open, onClose, onCreated }: AddThinkerModalPro
                   onChange={(e) => setCategory(e.target.value as ThinkerCategory)}
                   className="w-full px-3.5 py-2.5 text-base sm:text-sm rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
                 >
-                  <option value="classical">Classical Sociology</option>
-                  <option value="others">Anthropology &amp; Contemporary</option>
+                  {activeMenuItems.length > 0 ? (
+                    activeMenuItems.map((item) => (
+                      <option key={item.id} value={item.slug}>
+                        {item.label}
+                        {item.labelBn ? ` (${item.labelBn})` : ''}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="classical">Classical Sociology</option>
+                  )}
                 </select>
               </div>
 

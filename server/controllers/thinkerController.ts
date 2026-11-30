@@ -139,10 +139,15 @@ export const thinkerController = {
   ) {
     const rawCategory = request.query?.category;
     const rawQuery = request.query?.q;
-    const category =
-      typeof rawCategory === 'string' && ['all', 'classical', 'others'].includes(rawCategory)
+    const cleanCategory =
+      typeof rawCategory === 'string'
         ? rawCategory
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9-]+/g, '')
+            .slice(0, 80)
         : 'all';
+    const category = cleanCategory || 'all';
     const q = typeof rawQuery === 'string' ? rawQuery.slice(0, 120) : '';
 
     const thinkers = await ThinkerRepository.findAll({ category, q });
@@ -200,7 +205,16 @@ export const thinkerController = {
       });
     }
 
-    const category: ThinkerCategory = body.category === 'others' ? 'others' : 'classical';
+    const rawCategorySlug =
+      typeof body.category === 'string'
+        ? body.category
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9-]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 80)
+        : '';
+    const category: ThinkerCategory = rawCategorySlug || 'classical';
     const rawTopics = Array.isArray(body.topics) ? body.topics : [];
     const topics: CreateTopicInput[] = rawTopics
       .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === 'object'))

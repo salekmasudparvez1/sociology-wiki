@@ -3,9 +3,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import Fastify from 'fastify';
 import { connectDatabase } from '../server/config/database.ts';
 import { SEED_THINKERS } from '../server/data/seedThinkers.ts';
+import { PortalConfigRepository } from '../server/models/PortalConfig.ts';
 import { ThinkerRepository } from '../server/models/Thinker.ts';
 import { authRoutes } from '../server/routes/authRoutes.ts';
 import { imageRoutes } from '../server/routes/imageRoutes.ts';
+import { portalRoutes } from '../server/routes/portalRoutes.ts';
 import { thinkerRoutes } from '../server/routes/thinkerRoutes.ts';
 
 const fastify = Fastify({
@@ -20,8 +22,10 @@ async function ensureAppReady(): Promise<void> {
     initPromise = (async () => {
       await connectDatabase();
       await ThinkerRepository.ensureSeeded(SEED_THINKERS);
+      await PortalConfigRepository.ensureSeeded();
       await fastify.register(authRoutes, { prefix: '/api' });
       await fastify.register(imageRoutes, { prefix: '/api' });
+      await fastify.register(portalRoutes, { prefix: '/api' });
       await fastify.register(thinkerRoutes, { prefix: '/api' });
       await fastify.ready();
     })().catch((err) => {

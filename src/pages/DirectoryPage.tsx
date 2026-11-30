@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { LanguageMode, Thinker } from '../../shared/types.ts';
 import { useAuth } from '../context/AuthContext.tsx';
+import { usePortal } from '../context/PortalContext.tsx';
 import { useReader } from '../context/ReaderContext.tsx';
 import { optimizeImageUrl, thinkersApi } from '../services/api.ts';
 import { ImageUploadField } from '../components/ImageUploadField.tsx';
@@ -25,8 +26,8 @@ import { ThinkerMonogram } from '../components/ThinkerMonogram.tsx';
 import { TopicEditorModal } from '../components/TopicEditorModal.tsx';
 
 interface DirectoryPageProps {
-  activeCategory: 'all' | 'classical' | 'others';
-  onCategoryChange: (category: 'all' | 'classical' | 'others') => void;
+  activeCategory: string;
+  onCategoryChange: (category: string) => void;
   refreshSignal: number;
   onOpenAddThinker: () => void;
 }
@@ -41,6 +42,7 @@ export function DirectoryPage({
   const { theme, toggleTheme, fontScale, increaseFont, decreaseFont, langMode, setLangMode } =
     useReader();
   const { user, token, status, openAuthModal, logout } = useAuth();
+  const { activeMenuItems } = usePortal();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [thinkers, setThinkers] = useState<Thinker[]>([]);
@@ -54,11 +56,11 @@ export function DirectoryPage({
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    const paramCat = searchParams.get('category');
-    if (paramCat === 'all' || paramCat === 'classical') {
-      onCategoryChange(paramCat);
-    } else if (paramCat === 'others') {
+    const paramCat = searchParams.get('category')?.trim().toLowerCase();
+    if (paramCat === 'others') {
       onCategoryChange('all');
+    } else if (paramCat) {
+      onCategoryChange(paramCat);
     }
   }, [searchParams, onCategoryChange]);
 
@@ -92,12 +94,13 @@ export function DirectoryPage({
     };
   }, [activeCategory, searchQuery, refreshSignal]);
 
-  const handleCategoryClick = (cat: 'all' | 'classical' | 'others') => {
-    onCategoryChange(cat);
-    if (cat === 'all') {
+  const handleCategoryClick = (cat: string) => {
+    const normalized = cat.trim().toLowerCase() || 'all';
+    onCategoryChange(normalized);
+    if (normalized === 'all') {
       searchParams.delete('category');
     } else {
-      searchParams.set('category', cat);
+      searchParams.set('category', normalized);
     }
     setSearchParams(searchParams, { replace: true });
   };
@@ -250,24 +253,35 @@ export function DirectoryPage({
             </div>
 
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2">
-              {/* Category Segmented Control */}
+              {/* Dynamic Category Segmented Control */}
               <div
                 role="group"
-                aria-label="Filter thinkers by tradition"
-                className="grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl bg-stone-200/70 dark:bg-zinc-800/90"
+                aria-label="Filter thinkers by dynamic category"
+                className="flex items-center p-1 rounded-xl bg-stone-200/70 dark:bg-zinc-800/90 overflow-x-auto no-scrollbar max-w-full"
               >
-                {(['all', 'classical'] as const).map((cat) => (
+                <button
+                  type="button"
+                  onClick={() => handleCategoryClick('all')}
+                  className={`px-3.5 py-2 min-h-[40px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    activeCategory === 'all'
+                      ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
+                      : 'text-stone-600 dark:text-stone-300 hover:text-stone-950 dark:hover:text-white'
+                  }`}
+                >
+                  All
+                </button>
+                {activeMenuItems.map((menu) => (
                   <button
-                    key={cat}
+                    key={menu.id}
                     type="button"
-                    onClick={() => handleCategoryClick(cat)}
+                    onClick={() => handleCategoryClick(menu.slug)}
                     className={`px-3.5 py-2 min-h-[40px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      activeCategory === cat
+                      activeCategory === menu.slug
                         ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
                         : 'text-stone-600 dark:text-stone-300 hover:text-stone-950 dark:hover:text-white'
                     }`}
                   >
-                    {cat === 'all' ? 'All Thinkers' : 'Classical'}
+                    {langMode === 'bn' && menu.labelBn ? menu.labelBn : menu.label}
                   </button>
                 ))}
               </div>
@@ -396,12 +410,32 @@ export function DirectoryPage({
           </div>
         </div>
 
-        {/* Results Status Bar (from provided HTML) */}
+        {/* Results Status Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-stone-500 dark:text-stone-400 pt-1">
-          <span className="font-mono-tabular">
-            Showing {thinkers.length} {thinkers.length === 1 ? 'thinker' : 'thinkers'} · {totalTopics}{' '}
-            topics
-          </span>
+          <div className="flex flex-wrap items-center gap-2 font-mono-tabular">
+            <span>
+              Showing {thinkers.length} {thinkers.length === 1 ? 'thinker' : 'thinkers'} · {totalTopics}{' '}
+              topics
+            </span>
+            {activeCategory !== 'all' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Category:{' '}
+                  <strong className="text-stone-800 dark:text-stone-200">
+                    {activeMenuItems.find((m) => m.slug === activeCategory)?.label || activeCategory}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCategoryClick('all')}
+                  className="text-[#4F46E5] dark:text-[#818CF8] hover:underline font-sans font-medium cursor-pointer"
+                >
+                  Reset
+                </button>
+              </>
+            )}
+          </div>
           <span className="hidden sm:inline">
             Tip: Use <strong>A- / A+</strong> or <strong>Theme</strong> above for comfortable reading
           </span>
@@ -606,7 +640,7 @@ export function DirectoryPage({
 
                   {/* Key Quote Snippet */}
                   {thinker.keyQuote && (
-                    <blockquote className="mt-3.5 pl-3 border-l-2 border-[#6366F1]/60 text-xs italic text-stone-600 dark:text-stone-300 leading-relaxed flex items-start gap-2">
+                    <blockquote className="mt-3.5 px-3 py-2 rounded-lg bg-stone-50 dark:bg-zinc-900/60 border border-stone-200/70 dark:border-zinc-800/80 text-xs italic text-stone-600 dark:text-stone-300 leading-relaxed flex items-start gap-2">
                       <Quote className="w-3.5 h-3.5 text-[#6366F1] shrink-0 mt-0.5" aria-hidden="true" />
                       <span>“{thinker.keyQuote}”</span>
                     </blockquote>

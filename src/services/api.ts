@@ -6,6 +6,7 @@ import type {
   CreateTopicInput,
   ImageKitStatusResponse,
   ImageUploadResponse,
+  PortalConfigResponse,
   Thinker,
   Topic,
   UserRole,
@@ -227,6 +228,79 @@ export const imagesApi = {
       }),
     });
     return await handleResponse<ImageUploadResponse>(res);
+  },
+};
+
+export const portalApi = {
+  async getConfig(): Promise<PortalConfigResponse> {
+    const res = await fetch('/api/portal');
+    return await handleResponse<PortalConfigResponse>(res);
+  },
+
+  async createMenu(
+    payload: { label: string; labelBn?: string; slug?: string; order?: number; isActive?: boolean },
+    token: string
+  ): Promise<PortalConfigResponse> {
+    const res = await fetch('/api/portal/menus', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(payload),
+    });
+    return await handleResponse<PortalConfigResponse>(res);
+  },
+
+  async updateMenu(
+    id: string,
+    payload: { label?: string; labelBn?: string; order?: number; isActive?: boolean },
+    token: string
+  ): Promise<PortalConfigResponse> {
+    const res = await fetch(`/api/portal/menus/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: authHeaders(token),
+      body: JSON.stringify(payload),
+    });
+    return await handleResponse<PortalConfigResponse>(res);
+  },
+
+  async deleteMenu(id: string, token: string): Promise<PortalConfigResponse> {
+    const res = await fetch(`/api/portal/menus/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return await handleResponse<PortalConfigResponse>(res);
+  },
+
+  async createNews(
+    payload: { title: string; titleBn?: string; tag?: string; linkUrl?: string; isActive?: boolean },
+    token: string
+  ): Promise<PortalConfigResponse> {
+    const res = await fetch('/api/portal/news', {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(payload),
+    });
+    return await handleResponse<PortalConfigResponse>(res);
+  },
+
+  async updateNews(
+    id: string,
+    payload: { title?: string; titleBn?: string; tag?: string; linkUrl?: string; isActive?: boolean },
+    token: string
+  ): Promise<PortalConfigResponse> {
+    const res = await fetch(`/api/portal/news/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: authHeaders(token),
+      body: JSON.stringify(payload),
+    });
+    return await handleResponse<PortalConfigResponse>(res);
+  },
+
+  async deleteNews(id: string, token: string): Promise<PortalConfigResponse> {
+    const res = await fetch(`/api/portal/news/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return await handleResponse<PortalConfigResponse>(res);
   },
 };
 

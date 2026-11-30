@@ -1,5 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { KeyRound, ShieldCheck, UserPlus, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Mail,
+  ShieldCheck,
+  User,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 
 type AuthTab = 'login' | 'register' | 'admin';
@@ -21,12 +32,14 @@ export function AuthModal() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passcode, setPasscode] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (authModalOpen) {
       setError(null);
+      setShowPassword(false);
       if (!status.adminClaimed && !status.hasEnvAdminPasscode) {
         setTab('admin');
       } else {
@@ -60,46 +73,67 @@ export function AuthModal() {
     }
   };
 
+  const passwordReady = password.length >= 6;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-6"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
-      <div className="w-full max-w-md max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-xl border border-stone-200 dark:border-zinc-700 bg-[#FBF9F5] dark:bg-[#181A20] text-stone-900 dark:text-stone-100 shadow-2xl overflow-hidden">
-        <div className="sm:hidden w-10 h-1.5 bg-stone-300 dark:bg-zinc-700 rounded-full mx-auto mt-2.5 shrink-0" aria-hidden="true" />
-        <div className="px-5 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between bg-white dark:bg-[#1E2027]">
-          <div>
-            <h2 id="auth-modal-title" className="font-editorial text-xl font-bold">
-              Account &amp; RBAC Access
-            </h2>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 font-bengali">
-              সাইন ইন · নিবন্ধন · অ্যাডমিন অনুমতি
-            </p>
+      <div className="w-full max-w-md max-h-[94vh] flex flex-col rounded-t-3xl sm:rounded-2xl border border-stone-200 dark:border-zinc-700 bg-[#FBF9F5] dark:bg-[#16181E] text-stone-900 dark:text-stone-100 shadow-2xl overflow-hidden">
+        <div
+          className="sm:hidden w-10 h-1.5 bg-stone-300 dark:bg-zinc-700 rounded-full mx-auto mt-2.5 shrink-0"
+          aria-hidden="true"
+        />
+
+        {/* Editorial Institutional Header */}
+        <div className="px-5 sm:px-6 pt-4 pb-4 border-b border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#1C1F26] flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6366F1] to-[#4F46E5] text-white flex items-center justify-center shadow-xs shrink-0">
+              {tab === 'admin' ? (
+                <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+              ) : (
+                <KeyRound className="w-5 h-5" aria-hidden="true" />
+              )}
+            </div>
+            <div>
+              <h2 id="auth-modal-title" className="font-editorial text-xl font-bold leading-tight">
+                {tab === 'login'
+                  ? 'Welcome Back'
+                  : tab === 'register'
+                    ? 'Create Scholar Account'
+                    : 'Administrator Access'}
+              </h2>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 font-bengali">
+                সাইন ইন · নিবন্ধন · অ্যাডমিন নিয়ন্ত্রণ
+              </p>
+            </div>
           </div>
+
           <button
             type="button"
             onClick={closeAuthModal}
             aria-label="Close sign in dialog"
-            className="w-11 h-11 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+            className="w-10 h-10 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="px-6 pt-4">
+        <div className="px-5 sm:px-6 pt-4 space-y-3">
           {authPromptReason && (
-            <div className="mb-4 p-3 rounded-lg border border-stone-200 dark:border-zinc-700 bg-stone-100/80 dark:bg-zinc-900 text-xs text-stone-700 dark:text-stone-300">
+            <div className="p-3 rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/70 dark:bg-indigo-950/30 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed">
               {authPromptReason}
             </div>
           )}
 
-          {/* Mode Tabs */}
+          {/* Segmented Mode Switcher */}
           <div
             role="tablist"
             aria-label="Authentication modes"
-            className="grid grid-cols-3 p-1 rounded-lg bg-stone-200/70 dark:bg-zinc-800/90 text-xs font-medium"
+            className="grid grid-cols-3 p-1 rounded-xl bg-stone-200/80 dark:bg-zinc-800 text-xs font-semibold"
           >
             <button
               type="button"
@@ -109,10 +143,10 @@ export function AuthModal() {
                 setTab('login');
                 setError(null);
               }}
-              className={`py-2 rounded-md transition-colors cursor-pointer ${
+              className={`py-2.5 rounded-lg transition-colors cursor-pointer ${
                 tab === 'login'
                   ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
-                  : 'text-stone-600 dark:text-stone-300'
+                  : 'text-stone-600 dark:text-stone-300 hover:text-stone-950 dark:hover:text-white'
               }`}
             >
               Sign In
@@ -125,10 +159,10 @@ export function AuthModal() {
                 setTab('register');
                 setError(null);
               }}
-              className={`py-2 rounded-md transition-colors cursor-pointer ${
+              className={`py-2.5 rounded-lg transition-colors cursor-pointer ${
                 tab === 'register'
                   ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
-                  : 'text-stone-600 dark:text-stone-300'
+                  : 'text-stone-600 dark:text-stone-300 hover:text-stone-950 dark:hover:text-white'
               }`}
             >
               Register
@@ -141,10 +175,10 @@ export function AuthModal() {
                 setTab('admin');
                 setError(null);
               }}
-              className={`py-2 rounded-md transition-colors cursor-pointer ${
+              className={`py-2.5 rounded-lg transition-colors cursor-pointer ${
                 tab === 'admin'
                   ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
-                  : 'text-stone-600 dark:text-stone-300'
+                  : 'text-stone-600 dark:text-stone-300 hover:text-stone-950 dark:hover:text-white'
               }`}
             >
               Admin
@@ -152,43 +186,46 @@ export function AuthModal() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="overflow-y-auto overscroll-y-contain px-5 sm:px-6 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-5 space-y-4">
+        <form
+          onSubmit={handleSubmit}
+          className="overflow-y-auto overscroll-y-contain px-5 sm:px-6 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-5 space-y-4"
+        >
           {error && (
             <div
               role="alert"
-              className="p-3 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-xs text-red-800 dark:text-red-200"
+              className="p-3.5 rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-xs text-red-800 dark:text-red-200 leading-relaxed"
             >
               {error}
             </div>
           )}
 
           {tab === 'admin' && status.adminClaimed && !status.hasEnvAdminPasscode ? (
-            <div className="p-4 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 space-y-2 text-xs text-stone-600 dark:text-stone-300">
+            <div className="p-4 rounded-xl border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 space-y-3 text-xs text-stone-600 dark:text-stone-300">
               <div className="flex items-center gap-2 font-semibold text-stone-900 dark:text-stone-100">
-                <ShieldCheck className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
-                <span>Admin Account Already Claimed</span>
+                <ShieldCheck className="w-4 h-4 text-[#4F46E5] dark:text-[#818CF8]" />
+                <span>Administrator Account Active</span>
               </div>
               <p className="leading-relaxed">
-                The initial administrator account has already been configured. Use the <strong>Sign In</strong> tab with your admin email and password to receive an Admin JWT session.
+                The primary administrator account is configured. Switch to <strong>Sign In</strong> with your administrator email and password to access menu management, news feed, and RBAC controls.
               </p>
               <button
                 type="button"
                 onClick={() => setTab('login')}
-                className="mt-2 px-3.5 py-2 rounded-lg bg-[#1E3A8A] text-white font-medium cursor-pointer"
+                className="w-full py-2.5 min-h-[42px] rounded-xl bg-[#1E3A8A] hover:bg-[#172554] text-white font-semibold cursor-pointer transition-colors"
               >
-                Go to Sign In
+                Continue to Sign In
               </button>
             </div>
           ) : (
             <>
               {tab === 'admin' && !status.adminClaimed && !status.hasEnvAdminPasscode && (
-                <div className="p-3.5 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-stone-600 dark:text-stone-300 space-y-1">
+                <div className="p-3.5 rounded-xl border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-stone-600 dark:text-stone-300 space-y-1">
                   <div className="font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
+                    <ShieldCheck className="w-4 h-4 text-[#4F46E5] dark:text-[#818CF8]" />
                     <span>First-Run Admin Setup</span>
                   </div>
-                  <p>
-                    Claim the primary administrator account for this archive. Once created, this setup route locks automatically.
+                  <p className="leading-relaxed">
+                    Create the primary administrator account to unlock dynamic menu creation, marquee news feed management, and user RBAC permissions.
                   </p>
                 </div>
               )}
@@ -196,98 +233,156 @@ export function AuthModal() {
               {(tab === 'register' ||
                 (tab === 'admin' && !status.hasEnvAdminPasscode && !status.adminClaimed)) && (
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Full Name *
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1.5">
+                    Full Name
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Nusrat Jahan"
-                    className="w-full px-3.5 py-2.5 min-h-[44px] text-base sm:text-sm rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
-                  />
+                  <div className="relative">
+                    <User
+                      className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g., Nusrat Jahan"
+                      className="w-full pl-10 pr-3.5 py-2.5 min-h-[44px] text-base sm:text-sm rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                    />
+                  </div>
                 </div>
               )}
 
               {!(tab === 'admin' && status.hasEnvAdminPasscode) && (
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Email Address *
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1.5">
+                    Email Address
                   </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="scholar@university.edu"
-                    className="w-full px-3.5 py-2.5 min-h-[44px] text-base sm:text-sm rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
-                  />
+                  <div className="relative">
+                    <Mail
+                      className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="scholar@university.edu"
+                      className="w-full pl-10 pr-3.5 py-2.5 min-h-[44px] text-base sm:text-sm rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                    />
+                  </div>
                 </div>
               )}
 
               {tab === 'admin' && status.hasEnvAdminPasscode ? (
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Server Admin Passcode *
+                  <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1.5">
+                    Server Admin Passcode
                   </label>
-                  <input
-                    type="password"
-                    required
-                    value={passcode}
-                    onChange={(e) => setPasscode(e.target.value)}
-                    placeholder="Enter configured ADMIN_PASSCODE"
-                    className="w-full px-3.5 py-2.5 min-h-[44px] text-base sm:text-sm rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
-                  />
+                  <div className="relative">
+                    <Lock
+                      className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={passcode}
+                      onChange={(e) => setPasscode(e.target.value)}
+                      placeholder="Enter configured ADMIN_PASSCODE"
+                      className="w-full pl-10 pr-11 py-2.5 min-h-[44px] text-base sm:text-sm rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      aria-label={showPassword ? 'Hide passcode' : 'Show passcode'}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">
-                    Password *
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 6 characters"
-                    className="w-full px-3.5 py-2.5 min-h-[44px] text-base sm:text-sm rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
-                  />
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                      Password
+                    </label>
+                    {(tab === 'register' || tab === 'admin') && password.length > 0 && (
+                      <span
+                        className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                          passwordReady
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-amber-700 dark:text-amber-400'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                        <span>{passwordReady ? 'Length valid' : 'Min 6 characters'}</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Lock
+                      className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Minimum 6 characters"
+                      className="w-full pl-10 pr-11 py-2.5 min-h-[44px] text-base sm:text-sm rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
               )}
 
-              <div className="pt-2 flex items-center justify-between gap-3">
-                <span className="text-[11px] text-stone-500 dark:text-stone-400">
+              {/* Role Capability Summary */}
+              <div className="p-3 rounded-xl border border-stone-200/80 dark:border-zinc-800 bg-white/70 dark:bg-zinc-900/50 text-[11px] text-stone-600 dark:text-stone-400 flex items-center justify-between gap-2">
+                <span>
                   {tab === 'register'
-                    ? 'Assigns standard User role'
+                    ? 'Grants User access to add & edit your own thinker entries.'
                     : tab === 'admin'
-                      ? 'Assigns Admin RBAC role'
-                      : 'Issues in-memory JWT'}
+                      ? 'Grants Admin authority for menus, news feed & RBAC.'
+                      : 'Session secured in memory with role-based JWT.'}
                 </span>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-lg text-sm font-medium bg-[#1E3A8A] hover:bg-[#172554] dark:bg-blue-600 dark:hover:bg-blue-500 text-white disabled:opacity-60 cursor-pointer"
-                >
-                  {tab === 'register' ? (
-                    <UserPlus className="w-4 h-4" />
-                  ) : (
-                    <KeyRound className="w-4 h-4" />
-                  )}
-                  <span>
-                    {submitting
-                      ? 'Verifying...'
-                      : tab === 'login'
-                        ? 'Sign In'
-                        : tab === 'register'
-                          ? 'Create Account'
-                          : status.hasEnvAdminPasscode
-                            ? 'Verify Passcode'
-                            : 'Claim Admin'}
-                  </span>
-                </button>
               </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-xl text-sm font-semibold bg-gradient-to-r from-[#1E3A8A] to-[#4F46E5] hover:opacity-95 text-white shadow-sm disabled:opacity-60 cursor-pointer transition-opacity"
+              >
+                {tab === 'register' ? (
+                  <UserPlus className="w-4 h-4" />
+                ) : tab === 'admin' ? (
+                  <ShieldCheck className="w-4 h-4" />
+                ) : (
+                  <KeyRound className="w-4 h-4" />
+                )}
+                <span>
+                  {submitting
+                    ? 'Authenticating...'
+                    : tab === 'login'
+                      ? 'Sign In'
+                      : tab === 'register'
+                        ? 'Create Account'
+                        : status.hasEnvAdminPasscode
+                          ? 'Verify Passcode'
+                          : 'Claim Administrator'}
+                </span>
+              </button>
             </>
           )}
         </form>

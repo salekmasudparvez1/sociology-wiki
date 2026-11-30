@@ -1,18 +1,20 @@
 import { useLocation, useNavigate } from 'react-router-dom';
+import { usePortal } from '../context/PortalContext.tsx';
 import { BrandLogo } from './BrandLogo.tsx';
 
 interface FooterProps {
-  onSelectCategory?: (category: 'all' | 'classical' | 'others') => void;
+  onSelectCategory?: (category: string) => void;
 }
 
 export function Footer({ onSelectCategory }: FooterProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { activeMenuItems } = usePortal();
 
-  const jumpToCategory = (category: 'all' | 'classical' | 'others') => {
+  const jumpToCategory = (category: string) => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (location.pathname !== '/') {
-      navigate(`/?category=${category}`);
+      navigate(category === 'all' ? '/' : `/?category=${encodeURIComponent(category)}`);
       return;
     }
     onSelectCategory?.(category);
@@ -36,7 +38,7 @@ export function Footer({ onSelectCategory }: FooterProps) {
           </div>
 
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-6 text-sm font-medium text-stone-700 dark:text-stone-300">
+            <div className="flex flex-wrap items-center gap-5 text-sm font-medium text-stone-700 dark:text-stone-300">
               <button
                 type="button"
                 onClick={() => jumpToCategory('all')}
@@ -44,13 +46,16 @@ export function Footer({ onSelectCategory }: FooterProps) {
               >
                 All Thinkers
               </button>
-              <button
-                type="button"
-                onClick={() => jumpToCategory('classical')}
-                className="min-h-[40px] hover:text-[#1E3A8A] dark:hover:text-blue-400 transition-colors cursor-pointer"
-              >
-                Classical
-              </button>
+              {activeMenuItems.slice(0, 4).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => jumpToCategory(item.slug)}
+                  className="min-h-[40px] hover:text-[#1E3A8A] dark:hover:text-blue-400 transition-colors cursor-pointer"
+                >
+                  {item.label}
+                </button>
+              ))}
               <a
                 href="https://parvez.dev"
                 target="_blank"

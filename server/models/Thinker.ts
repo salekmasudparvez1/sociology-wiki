@@ -83,8 +83,10 @@ const ThinkerSchema = new Schema(
     category: {
       type: String,
       required: true,
-      enum: ['classical', 'others'],
+      trim: true,
+      lowercase: true,
       default: 'classical',
+      maxlength: 80,
     },
     tradition: { type: String, required: true, trim: true, maxlength: 160 },
     traditionBn: { type: String, trim: true, maxlength: 200, default: '' },
@@ -391,23 +393,28 @@ export const ThinkerRepository = {
   },
 
   async findAll(filters: { category?: string; q?: string }): Promise<Thinker[]> {
-    const category = filters.category && filters.category !== 'all' ? filters.category : undefined;
+    const rawCat = filters.category?.trim().toLowerCase();
+    const category = rawCat && rawCat !== 'all' ? rawCat : undefined;
     const queryText = filters.q?.trim().toLowerCase() || '';
 
     let thinkers: Thinker[];
     if (isMongoReady()) {
-      const mongoQuery: Record<string, unknown> = {};
-      if (category === 'classical' || category === 'others') {
-        mongoQuery.category = category;
-      }
-      thinkers = await ThinkerModel.find(mongoQuery).sort({ isCustom: -1, createdAt: 1 }).lean();
+      thinkers = await ThinkerModel.find().sort({ isCustom: -1, createdAt: 1 }).lean();
     } else {
-      const all = await readLocalStore();
-      thinkers = all.filter((item) => {
-        if (category === 'classical' || category === 'others') {
-          return item.category === category;
-        }
-        return true;
+      thinkers = await readLocalStore();
+    }
+
+    if (category) {
+      const catKeyword = category.replace(/-/g, ' ');
+      thinkers = thinkers.filter((item) => {
+        if (item.category.toLowerCase() === category) return true;
+        if (item.tradition.toLowerCase().includes(catKeyword)) return true;
+        if (item.eraLabel.toLowerCase().includes(catKeyword)) return true;
+        return item.topics.some(
+          (t) =>
+            t.category.toLowerCase().includes(catKeyword) ||
+            t.title.toLowerCase().includes(catKeyword)
+        );
       });
     }
 
@@ -504,7 +511,7 @@ export const ThinkerRepository = {
       };
     });
 
-    const category: ThinkerCategory = input.category === 'others' ? 'others' : 'classical';
+    const category: ThinkerCategory = slugify(input.category || 'classical') || 'classical';
     const now = new Date().toISOString();
 
     const doc: Thinker = {
@@ -518,7 +525,9 @@ export const ThinkerRepository = {
       traditionBn: input.traditionBn || '',
       eraLabel:
         input.eraLabel ||
-        (category === 'classical' ? 'Classical Sociology' : 'Anthropology & Contemporary Thought'),
+        (category === 'classical'
+          ? 'Classical Sociology'
+          : `${category.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}`),
       summary: input.summary,
       summaryBn: input.summaryBn || '',
       notableWorks: input.notableWorks || [],

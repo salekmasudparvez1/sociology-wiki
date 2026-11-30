@@ -6,9 +6,11 @@ import middie from '@fastify/middie';
 import fastifyStatic from '@fastify/static';
 import { connectDatabase } from './server/config/database.ts';
 import { SEED_THINKERS } from './server/data/seedThinkers.ts';
+import { PortalConfigRepository } from './server/models/PortalConfig.ts';
 import { ThinkerRepository } from './server/models/Thinker.ts';
 import { authRoutes } from './server/routes/authRoutes.ts';
 import { imageRoutes } from './server/routes/imageRoutes.ts';
+import { portalRoutes } from './server/routes/portalRoutes.ts';
 import { thinkerRoutes } from './server/routes/thinkerRoutes.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -17,6 +19,7 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 async function bootstrap() {
   const dbStatus = await connectDatabase();
   await ThinkerRepository.ensureSeeded(SEED_THINKERS);
+  await PortalConfigRepository.ensureSeeded();
 
   const fastify = Fastify({
     logger: false,
@@ -25,6 +28,7 @@ async function bootstrap() {
 
   await fastify.register(authRoutes, { prefix: '/api' });
   await fastify.register(imageRoutes, { prefix: '/api' });
+  await fastify.register(portalRoutes, { prefix: '/api' });
   await fastify.register(thinkerRoutes, { prefix: '/api' });
 
   if (!IS_PROD) {
