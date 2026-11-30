@@ -33,7 +33,10 @@ export const UserModel =
   (mongoose.models.User as mongoose.Model<StoredUserRecord>) ||
   mongoose.model<StoredUserRecord>('User', UserSchema);
 
-const LOCAL_USERS_PATH = path.resolve(process.cwd(), 'server', 'data', 'users-store.json');
+const USERS_BASE_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'sociology-thinkers-data')
+  : path.resolve(process.cwd(), 'server', 'data');
+const LOCAL_USERS_PATH = path.join(USERS_BASE_DIR, 'users-store.json');
 
 async function readLocalUsers(): Promise<StoredUserRecord[]> {
   try {

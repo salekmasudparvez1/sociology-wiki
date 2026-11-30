@@ -3,6 +3,9 @@ import mongoose from 'mongoose';
 let mongoConnected = false;
 
 export async function connectDatabase(): Promise<{ mode: 'mongodb' | 'local-store' }> {
+  if (isMongoReady()) {
+    return { mode: 'mongodb' };
+  }
   const uri = process.env.MONGODB_URI?.trim();
   if (!uri) {
     mongoConnected = false;

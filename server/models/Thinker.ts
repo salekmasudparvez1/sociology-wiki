@@ -119,7 +119,10 @@ export const ThinkerModel =
   (mongoose.models.Thinker as mongoose.Model<Thinker>) ||
   mongoose.model<Thinker>('Thinker', ThinkerSchema);
 
-const LOCAL_STORE_PATH = path.resolve(process.cwd(), 'server', 'data', 'thinkers-store.json');
+const STORE_BASE_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'sociology-thinkers-data')
+  : path.resolve(process.cwd(), 'server', 'data');
+const LOCAL_STORE_PATH = path.join(STORE_BASE_DIR, 'thinkers-store.json');
 
 export function slugify(value: string): string {
   return (
