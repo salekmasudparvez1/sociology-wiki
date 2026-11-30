@@ -11,7 +11,7 @@ import type {
   PortalConfigResponse,
   Thinker,
   Topic,
-  UserRole,
+  UserPermission,
 } from '../../shared/types.ts';
 
 async function handleResponse<T>(res: Response): Promise<T> {
@@ -36,13 +36,14 @@ function authHeaders(token: string | null): Record<string, string> {
 
 export const authApi = {
   async status(): Promise<AuthStatusResponse> {
-    const res = await fetch('/api/auth/status');
+    const res = await fetch('/api/auth/status', { credentials: 'include' });
     return await handleResponse<AuthStatusResponse>(res);
   },
 
   async register(payload: { name: string; email: string; password: string }): Promise<AuthResponse> {
     const res = await fetch('/api/auth/register', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
@@ -52,6 +53,7 @@ export const authApi = {
   async login(payload: { email: string; password: string }): Promise<AuthResponse> {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
@@ -61,6 +63,7 @@ export const authApi = {
   async claimAdmin(payload: { name: string; email: string; password: string }): Promise<AuthResponse> {
     const res = await fetch('/api/auth/claim-admin', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
@@ -74,28 +77,78 @@ export const authApi = {
   }): Promise<AuthResponse> {
     const res = await fetch('/api/auth/admin-passcode', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     return await handleResponse<AuthResponse>(res);
   },
 
+  async refresh(): Promise<AuthResponse | null> {
+    const res = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    if (res.status === 401 || res.status === 403) {
+      return null;
+    }
+    return await handleResponse<AuthResponse>(res);
+  },
+
+  async logout(): Promise<void> {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+    }).catch(() => undefined);
+  },
+
   async listUsers(token: string): Promise<AuthUser[]> {
     const res = await fetch('/api/auth/users', {
+      credentials: 'include',
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await handleResponse<{ users: AuthUser[] }>(res);
     return data.users;
   },
 
-  async updateUserRole(token: string, userId: string, role: UserRole): Promise<AuthUser> {
-    const res = await fetch(`/api/auth/users/${encodeURIComponent(userId)}/role`, {
+  async updateUserPermissions(
+    token: string,
+    userId: string,
+    permissions: UserPermission[]
+  ): Promise<AuthUser> {
+    const res = await fetch(`/api/auth/users/${encodeURIComponent(userId)}/permissions`, {
       method: 'PATCH',
+      credentials: 'include',
       headers: authHeaders(token),
-      body: JSON.stringify({ role }),
+      body: JSON.stringify({ permissions }),
     });
     const data = await handleResponse<{ user: AuthUser }>(res);
     return data.user;
+  },
+
+  async setUserBlocked(
+    token: string,
+    userId: string,
+    isBlocked: boolean,
+    blockedReason?: string
+  ): Promise<AuthUser> {
+    const res = await fetch(`/api/auth/users/${encodeURIComponent(userId)}/block`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: authHeaders(token),
+      body: JSON.stringify({ isBlocked, blockedReason }),
+    });
+    const data = await handleResponse<{ user: AuthUser }>(res);
+    return data.user;
+  },
+
+  async deleteUser(token: string, userId: string): Promise<void> {
+    const res = await fetch(`/api/auth/users/${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+      credentials: 'include',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    await handleResponse<{ deleted: boolean }>(res);
   },
 };
 

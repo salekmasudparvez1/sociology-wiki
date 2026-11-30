@@ -203,10 +203,10 @@ export function AuthModal() {
             <div className="p-4 rounded-xl border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 space-y-3 text-xs text-stone-600 dark:text-stone-300">
               <div className="flex items-center gap-2 font-semibold text-stone-900 dark:text-stone-100">
                 <ShieldCheck className="w-4 h-4 text-[#4F46E5] dark:text-[#818CF8]" />
-                <span>Administrator Account Active</span>
+                <span>Single-Owner Administrator Active</span>
               </div>
               <p className="leading-relaxed">
-                The primary administrator account is configured. Switch to <strong>Sign In</strong> with your administrator email and password to access menu management, news feed, and RBAC controls.
+                Only <strong className="text-stone-900 dark:text-stone-100">{status.ownerAdminEmail}</strong> holds the Administrator account. Sign in with that account to manage users, grant theme/feature permissions, or block and delete accounts.
               </p>
               <button
                 type="button"
@@ -219,13 +219,13 @@ export function AuthModal() {
           ) : (
             <>
               {tab === 'admin' && !status.adminClaimed && !status.hasEnvAdminPasscode && (
-                <div className="p-3.5 rounded-xl border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-stone-600 dark:text-stone-300 space-y-1">
+                <div className="p-3.5 rounded-xl border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-stone-600 dark:text-stone-300 space-y-1.5">
                   <div className="font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-[#4F46E5] dark:text-[#818CF8]" />
-                    <span>First-Run Admin Setup</span>
+                    <span>Owner Administrator Setup</span>
                   </div>
                   <p className="leading-relaxed">
-                    Create the primary administrator account to unlock dynamic menu creation, marquee news feed management, and user RBAC permissions.
+                    Restricted exclusively to <strong className="text-stone-900 dark:text-stone-100">{status.ownerAdminEmail}</strong>. Claim your password once to unlock User Manager, permission delegation, menus, and broadcasts.
                   </p>
                 </div>
               )}

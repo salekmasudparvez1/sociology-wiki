@@ -30,7 +30,7 @@ export function Navbar({ activeCategory = 'all', onSelectCategory, onOpenAddModa
   const subNavRef = useRef<HTMLDivElement | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, openAuthModal } = useAuth();
+  const { user, hasConsoleAccess, hasPermission, openAuthModal } = useAuth();
   const { activeMenuItems } = usePortal();
   const { langMode } = useReader();
 
@@ -46,7 +46,11 @@ export function Navbar({ activeCategory = 'all', onSelectCategory, onOpenAddModa
   const handleAddClick = () => {
     setMobileOpen(false);
     if (!user) {
-      openAuthModal('Please sign in with a Scholar or Admin account to add a sociology thinker.');
+      openAuthModal('Please sign in to add a sociology thinker.');
+      return;
+    }
+    if (!hasPermission('create_thinker')) {
+      openAuthModal('Your account does not currently have the "Add Thinkers" permission.');
       return;
     }
     onOpenAddModal();
@@ -101,7 +105,7 @@ export function Navbar({ activeCategory = 'all', onSelectCategory, onOpenAddModa
             >
               Encyclopedia
             </Link>
-            {user?.role === 'admin' ? (
+            {hasConsoleAccess ? (
               <Link
                 to="/admin"
                 className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
@@ -111,7 +115,7 @@ export function Navbar({ activeCategory = 'all', onSelectCategory, onOpenAddModa
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-blue-400" aria-hidden="true" />
-                <span>Admin Panel</span>
+                <span>{user?.role === 'admin' ? 'Admin Panel' : 'Console'}</span>
               </Link>
             ) : (
               <a
@@ -178,14 +182,16 @@ export function Navbar({ activeCategory = 'all', onSelectCategory, onOpenAddModa
             >
               Wikipedia Encyclopedia
             </Link>
-            {user?.role === 'admin' ? (
+            {hasConsoleAccess ? (
               <Link
                 to="/admin"
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-2 px-3 py-2.5 min-h-[44px] rounded-md text-sm font-medium text-[#1E3A8A] dark:text-blue-400 hover:bg-stone-100 dark:hover:bg-zinc-800"
               >
                 <Settings className="w-4 h-4" />
-                <span>Admin Menu, News &amp; RBAC</span>
+                <span>
+                  {user?.role === 'admin' ? 'Admin Console & User Manager' : 'Delegated Console'}
+                </span>
               </Link>
             ) : (
               <button
@@ -268,9 +274,9 @@ export function Navbar({ activeCategory = 'all', onSelectCategory, onOpenAddModa
               );
             })}
 
-            {user?.role === 'admin' && (
+            {hasPermission('manage_menus') && (
               <Link
-                to="/admin"
+                to="/admin?tab=menus"
                 className="px-3.5 flex items-center gap-1.5 text-xs font-medium text-indigo-300 hover:bg-black/35 hover:text-white whitespace-nowrap shrink-0 ml-auto border-l border-white/10"
               >
                 <Settings className="w-3.5 h-3.5" aria-hidden="true" />

@@ -41,7 +41,7 @@ export function DirectoryPage({
   const [searchParams, setSearchParams] = useSearchParams();
   const { theme, toggleTheme, fontScale, increaseFont, decreaseFont, langMode, setLangMode } =
     useReader();
-  const { user, token, status, openAuthModal, logout } = useAuth();
+  const { user, token, status, hasPermission, hasConsoleAccess, openAuthModal, logout } = useAuth();
   const { activeMenuItems } = usePortal();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -120,7 +120,11 @@ export function DirectoryPage({
 
   const handleAddTopicClick = (thinker: Thinker) => {
     if (!user) {
-      openAuthModal(`Sign in with a User or Admin account to add a topic under ${thinker.name}.`);
+      openAuthModal(`Sign in to add a topic under ${thinker.name}.`);
+      return;
+    }
+    if (!hasPermission('add_topic')) {
+      setError('Your account does not currently have the "Add Topics" permission.');
       return;
     }
     setTopicModalThinker(thinker);
@@ -128,7 +132,11 @@ export function DirectoryPage({
 
   const handleAddThinkerButton = () => {
     if (!user) {
-      openAuthModal('Sign in with a User or Admin account to add a new sociology thinker.');
+      openAuthModal('Sign in to add a new sociology thinker.');
+      return;
+    }
+    if (!hasPermission('create_thinker')) {
+      setError('Your account does not currently have the "Add Thinkers" permission.');
       return;
     }
     onOpenAddThinker();
@@ -335,7 +343,7 @@ export function DirectoryPage({
                 >
                   {user.role === 'admin' ? 'Admin' : 'User'}
                 </span>
-                {user.role === 'admin' && (
+                {hasConsoleAccess && (
                   <>
                     <span aria-hidden="true" className="text-stone-400">
                       ·
@@ -345,13 +353,13 @@ export function DirectoryPage({
                       className="inline-flex items-center gap-1 font-semibold text-[#1E3A8A] dark:text-blue-400 hover:underline whitespace-nowrap"
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>RBAC</span>
+                      <span>{user.role === 'admin' ? 'Manager' : 'Console'}</span>
                     </Link>
                   </>
                 )}
                 <button
                   type="button"
-                  onClick={logout}
+                  onClick={() => void logout()}
                   title="Sign out"
                   aria-label="Sign out"
                   className="ml-0.5 w-8 h-8 flex items-center justify-center rounded-md text-stone-500 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
@@ -509,9 +517,10 @@ export function DirectoryPage({
       ) : (
         <main className="mt-6 sm:mt-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6 items-stretch">
           {thinkers.map((thinker) => {
-            const canDelete =
-              Boolean(user) &&
-              (user?.role === 'admin' || (Boolean(thinker.createdBy) && thinker.createdBy === user?.id));
+            const isCreator =
+              Boolean(user) && Boolean(thinker.createdBy) && thinker.createdBy === user?.id;
+            const canEditPortrait = Boolean(user) && (hasPermission('edit_any_topic') || isCreator);
+            const canDelete = Boolean(user) && (hasPermission('delete_thinker') || isCreator);
 
             const primaryTitle =
               langMode === 'bn' && thinker.nameBn ? thinker.nameBn : thinker.name;
@@ -558,26 +567,30 @@ export function DirectoryPage({
                       <span aria-hidden="true">·</span>
                       <span>{thinker.nationality}</span>
                     </div>
-                    {canDelete && (
+                    {(canEditPortrait || canDelete) && (
                       <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openPortraitModal(thinker)}
-                          title={`Update portrait for ${thinker.name}`}
-                          aria-label={`Update portrait for ${thinker.name}`}
-                          className="w-10 h-10 flex items-center justify-center rounded-lg text-stone-400 hover:text-[#6366F1] hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
-                        >
-                          <Camera className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteThinker(thinker)}
-                          title={`Remove ${thinker.name}`}
-                          aria-label={`Remove ${thinker.name}`}
-                          className="w-10 h-10 flex items-center justify-center rounded-lg text-stone-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {canEditPortrait && (
+                          <button
+                            type="button"
+                            onClick={() => openPortraitModal(thinker)}
+                            title={`Update portrait for ${thinker.name}`}
+                            aria-label={`Update portrait for ${thinker.name}`}
+                            className="w-10 h-10 flex items-center justify-center rounded-lg text-stone-400 hover:text-[#6366F1] hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+                          >
+                            <Camera className="w-4 h-4" />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteThinker(thinker)}
+                            title={`Remove ${thinker.name}`}
+                            aria-label={`Remove ${thinker.name}`}
+                            className="w-10 h-10 flex items-center justify-center rounded-lg text-stone-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-stone-100 dark:hover:bg-zinc-800 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>

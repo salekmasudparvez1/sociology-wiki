@@ -4,7 +4,9 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  Ban,
   BellRing,
+  Check,
   Eye,
   EyeOff,
   Link2,
@@ -13,9 +15,18 @@ import {
   Plus,
   ShieldCheck,
   Trash2,
+  Unlock,
   Users,
 } from 'lucide-react';
-import type { AuthUser, MarqueeNewsItem, NavMenuItem, UserRole } from '../../shared/types.ts';
+import {
+  ALL_USER_PERMISSIONS,
+  DEFAULT_USER_PERMISSIONS,
+  USER_PERMISSION_META,
+  type AuthUser,
+  type MarqueeNewsItem,
+  type NavMenuItem,
+  type UserPermission,
+} from '../../shared/types.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useNotifications } from '../context/NotificationContext.tsx';
 import { usePortal } from '../context/PortalContext.tsx';
@@ -32,7 +43,7 @@ const QUICK_NOTIFICATION_URLS = [
 
 export function AdminRbacPanel() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user, token, openAuthModal } = useAuth();
+  const { user, token, status, hasPermission, hasConsoleAccess, openAuthModal } = useAuth();
   const { menuItems, newsItems, applyConfig } = usePortal();
   const {
     notifications,
@@ -43,17 +54,32 @@ export function AdminRbacPanel() {
     deleteNotification,
   } = useNotifications();
 
-  const initialTab = searchParams.get('tab');
+  const canManageMenus = hasPermission('manage_menus');
+  const canManageNews = hasPermission('manage_news');
+  const canSendNotifications = hasPermission('send_notifications');
+  const isOwnerAdmin = user?.role === 'admin';
+
+  const permittedTabs: AdminTab[] = [
+    ...(canManageMenus ? (['menus'] as AdminTab[]) : []),
+    ...(canManageNews ? (['news'] as AdminTab[]) : []),
+    ...(canSendNotifications ? (['notifications'] as AdminTab[]) : []),
+    ...(isOwnerAdmin ? (['rbac'] as AdminTab[]) : []),
+  ];
+
+  const requestedTab = searchParams.get('tab') as AdminTab | null;
+  const fallbackTab: AdminTab = permittedTabs[0] || 'menus';
   const [activeTab, setActiveTab] = useState<AdminTab>(
-    initialTab === 'news' || initialTab === 'notifications' || initialTab === 'rbac'
-      ? initialTab
-      : 'menus'
+    requestedTab && permittedTabs.includes(requestedTab) ? requestedTab : fallbackTab
   );
+
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [blockingUserId, setBlockingUserId] = useState<string | null>(null);
+  const [blockReasonInput, setBlockReasonInput] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Dynamic Menu Form State
   const [menuLabel, setMenuLabel] = useState('');
@@ -81,16 +107,13 @@ export function AdminRbacPanel() {
   const [savingNotif, setSavingNotif] = useState(false);
 
   useEffect(() => {
-    const tabParam = searchParams.get('tab');
-    if (
-      tabParam === 'menus' ||
-      tabParam === 'news' ||
-      tabParam === 'notifications' ||
-      tabParam === 'rbac'
-    ) {
+    const tabParam = searchParams.get('tab') as AdminTab | null;
+    if (tabParam && permittedTabs.includes(tabParam)) {
       setActiveTab(tabParam);
+    } else if (!permittedTabs.includes(activeTab) && permittedTabs.length > 0) {
+      setActiveTab(permittedTabs[0]);
     }
-  }, [searchParams]);
+  }, [searchParams, permittedTabs.join(','), activeTab]);
 
   const switchTab = (tab: AdminTab) => {
     setActiveTab(tab);
@@ -100,7 +123,7 @@ export function AdminRbacPanel() {
   useEffect(() => {
     let active = true;
     async function loadUsers() {
-      if (!token || user?.role !== 'admin') {
+      if (!token || !isOwnerAdmin) {
         setLoadingUsers(false);
         return;
       }
@@ -114,11 +137,11 @@ export function AdminRbacPanel() {
         if (active) setLoadingUsers(false);
       }
     }
-    loadUsers();
+    void loadUsers();
     return () => {
       active = false;
     };
-  }, [token, user?.role]);
+  }, [token, isOwnerAdmin]);
 
   const notifySuccess = (msg: string) => {
     setError(null);
@@ -126,15 +149,91 @@ export function AdminRbacPanel() {
     setTimeout(() => setSuccessMsg(null), 3500);
   };
 
-  const handleToggleRole = async (target: AuthUser) => {
-    if (!token) return;
-    const nextRole: UserRole = target.role === 'admin' ? 'user' : 'admin';
+  const handleTogglePermission = async (target: AuthUser, perm: UserPermission) => {
+    if (!token || target.role === 'admin') return;
+    const current = Array.isArray(target.permissions) ? target.permissions : [];
+    const next = current.includes(perm)
+      ? current.filter((p) => p !== perm)
+      : [...current, perm];
+
     try {
       setUpdatingId(target.id);
       setError(null);
-      const updated = await authApi.updateUserRole(token, target.id, nextRole);
+      const updated = await authApi.updateUserPermissions(token, target.id, next);
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      notifySuccess(`Updated ${updated.name} to ${updated.role}.`);
+      notifySuccess(`Updated permissions for ${updated.name}.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleApplyPermissionPreset = async (
+    target: AuthUser,
+    permissions: UserPermission[],
+    label: string
+  ) => {
+    if (!token || target.role === 'admin') return;
+    try {
+      setUpdatingId(target.id);
+      setError(null);
+      const updated = await authApi.updateUserPermissions(token, target.id, permissions);
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      notifySuccess(`Applied ${label} permissions to ${updated.name}.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleConfirmBlock = async (target: AuthUser) => {
+    if (!token || target.role === 'admin') return;
+    try {
+      setUpdatingId(target.id);
+      setError(null);
+      const updated = await authApi.setUserBlocked(
+        token,
+        target.id,
+        true,
+        blockReasonInput.trim() || undefined
+      );
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      setBlockingUserId(null);
+      setBlockReasonInput('');
+      notifySuccess(`${updated.name} has been blocked and all active access revoked.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleUnblockUser = async (target: AuthUser) => {
+    if (!token || target.role === 'admin') return;
+    try {
+      setUpdatingId(target.id);
+      setError(null);
+      const updated = await authApi.setUserBlocked(token, target.id, false, '');
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      notifySuccess(`${updated.name} has been unblocked.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleDeleteUser = async (target: AuthUser) => {
+    if (!token || target.role === 'admin') return;
+    try {
+      setUpdatingId(target.id);
+      setError(null);
+      await authApi.deleteUser(token, target.id);
+      setUsers((prev) => prev.filter((u) => u.id !== target.id));
+      setConfirmDeleteId(null);
+      notifySuccess(`Deleted account ${target.email}.`);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -309,15 +408,15 @@ export function AdminRbacPanel() {
     }
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !hasConsoleAccess) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center space-y-4">
         <ShieldCheck className="w-10 h-10 mx-auto text-stone-400" />
         <h1 className="font-editorial text-3xl font-bold text-stone-900 dark:text-stone-100">
-          Administrator Access Required
+          Administrator or Delegated Permission Required
         </h1>
         <p className="text-sm text-stone-600 dark:text-stone-400 max-w-md mx-auto">
-          Sign in with an Admin JWT account to manage dynamic navbar menus, marquee news headlines, and user RBAC permissions.
+          Only the Owner Administrator (<strong>{status.ownerAdminEmail}</strong>) or users granted explicit console permissions can manage menus, news, broadcasts, or user permissions.
         </p>
         <div className="flex items-center justify-center gap-3 pt-2">
           <Link
@@ -330,11 +429,11 @@ export function AdminRbacPanel() {
           <button
             type="button"
             onClick={() =>
-              openAuthModal('Sign in with an Administrator account to open the Admin Console.')
+              openAuthModal('Sign in with the Owner Admin or an authorized account to continue.')
             }
             className="px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium bg-[#1E3A8A] text-white hover:bg-[#172554] cursor-pointer"
           >
-            Admin Sign In
+            Sign In
           </button>
         </div>
       </div>
@@ -353,75 +452,87 @@ export function AdminRbacPanel() {
             <span>Back to Directory</span>
           </Link>
           <h1 className="mt-2 font-editorial text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-50">
-            Admin Console · Menu, News &amp; RBAC
+            {isOwnerAdmin
+              ? 'Owner Admin · User Manager & Portal Console'
+              : 'Delegated Archive Console'}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-stone-600 dark:text-stone-400 font-bengali">
-            ডাইনামিক নেভিগেশন মেনু, নিউজ ফিড টিকার এবং ব্যবহারকারী অনুমতি নিয়ন্ত্রণ
+            {isOwnerAdmin
+              ? 'ব্যবহারকারী ম্যানেজার, নির্দিষ্ট অনুমতি প্রদান, ব্লক/ডিলিট এবং ডাইনামিক পোর্টাল নিয়ন্ত্রণ'
+              : 'অ্যাডমিন প্রদত্ত অনুমতির ভিত্তিতে মেনু, নিউজ ফিড ও নোটিফিকেশন নিয়ন্ত্রণ'}
           </p>
         </div>
 
         {/* Section Tabs */}
         <div
           role="tablist"
-          aria-label="Admin sections"
+          aria-label="Console sections"
           className="inline-flex flex-wrap p-1 rounded-xl bg-stone-200/80 dark:bg-zinc-800 text-xs font-semibold gap-1"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'menus'}
-            onClick={() => switchTab('menus')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'menus'
-                ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
-                : 'text-stone-600 dark:text-stone-300'
-            }`}
-          >
-            <Menu className="w-3.5 h-3.5" />
-            <span>Menus ({menuItems.length})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'news'}
-            onClick={() => switchTab('news')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'news'
-                ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
-                : 'text-stone-600 dark:text-stone-300'
-            }`}
-          >
-            <Newspaper className="w-3.5 h-3.5" />
-            <span>News ({newsItems.length})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'notifications'}
-            onClick={() => switchTab('notifications')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'notifications'
-                ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
-                : 'text-stone-600 dark:text-stone-300'
-            }`}
-          >
-            <BellRing className="w-3.5 h-3.5" />
-            <span>Notifications ({notifications.length})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'rbac'}
-            onClick={() => switchTab('rbac')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'rbac'
-                ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
-                : 'text-stone-600 dark:text-stone-300'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>RBAC Users</span>
-          </button>
+          {canManageMenus && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'menus'}
+              onClick={() => switchTab('menus')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'menus'
+                  ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
+                  : 'text-stone-600 dark:text-stone-300'
+              }`}
+            >
+              <Menu className="w-3.5 h-3.5" />
+              <span>Menus ({menuItems.length})</span>
+            </button>
+          )}
+          {canManageNews && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'news'}
+              onClick={() => switchTab('news')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'news'
+                  ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
+                  : 'text-stone-600 dark:text-stone-300'
+              }`}
+            >
+              <Newspaper className="w-3.5 h-3.5" />
+              <span>News ({newsItems.length})</span>
+            </button>
+          )}
+          {canSendNotifications && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'notifications'}
+              onClick={() => switchTab('notifications')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'notifications'
+                  ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
+                  : 'text-stone-600 dark:text-stone-300'
+              }`}
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              <span>Notifications ({notifications.length})</span>
+            </button>
+          )}
+          {isOwnerAdmin && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'rbac'}
+              onClick={() => switchTab('rbac')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'rbac'
+                  ? 'bg-white dark:bg-zinc-950 text-stone-950 dark:text-white shadow-xs'
+                  : 'text-stone-600 dark:text-stone-300'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>User Manager ({users.length})</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -444,7 +555,7 @@ export function AdminRbacPanel() {
       )}
 
       {/* TAB 1: Dynamic Navbar Menus */}
-      {activeTab === 'menus' && (
+      {activeTab === 'menus' && canManageMenus && (
         <div className="space-y-6">
           <section className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#1A1C21] p-5 sm:p-6">
             <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
@@ -585,7 +696,7 @@ export function AdminRbacPanel() {
       )}
 
       {/* TAB 2: Marquee News Feed Manager */}
-      {activeTab === 'news' && (
+      {activeTab === 'news' && canManageNews && (
         <div className="space-y-6">
           <section className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#1A1C21] p-5 sm:p-6">
             <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
@@ -740,7 +851,7 @@ export function AdminRbacPanel() {
       )}
 
       {/* TAB 3: Live Notification URL Announcer */}
-      {activeTab === 'notifications' && (
+      {activeTab === 'notifications' && canSendNotifications && (
         <div className="space-y-6">
           <section className="rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/70 dark:bg-indigo-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -969,181 +1080,285 @@ export function AdminRbacPanel() {
         </div>
       )}
 
-      {/* TAB 4: User Roles & RBAC */}
-      {activeTab === 'rbac' && (
+      {/* TAB 4: Owner Admin User Manager, Permissions, Block & Delete */}
+      {activeTab === 'rbac' && isOwnerAdmin && (
         <div className="space-y-6">
-          <section className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#1A1C21] overflow-hidden">
-            <div className="px-6 py-4 border-b border-stone-200 dark:border-zinc-800 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
-              <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                Permission Matrix
-              </h2>
+          <section className="rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/70 dark:bg-indigo-950/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-semibold text-stone-900 dark:text-stone-100">
+                <ShieldCheck className="w-4 h-4 text-[#4F46E5] dark:text-indigo-300" />
+                <span>Single-Owner Admin Policy Enforced</span>
+              </div>
+              <p className="text-xs text-stone-600 dark:text-stone-300 mt-1">
+                Only <strong>{status.ownerAdminEmail}</strong> holds the Administrator account. Every other registration stays a User account — grant specific permissions, block active JWT sessions immediately, or delete accounts below.
+              </p>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-stone-50 dark:bg-zinc-900/60 text-stone-500 dark:text-stone-400 border-b border-stone-200 dark:border-zinc-800">
-                  <tr>
-                    <th className="px-6 py-3 font-medium">Capability</th>
-                    <th className="px-6 py-3 font-medium">Guest</th>
-                    <th className="px-6 py-3 font-medium">User (JWT)</th>
-                    <th className="px-6 py-3 font-medium">Admin (JWT)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-200 dark:divide-zinc-800 text-stone-700 dark:text-stone-300">
-                  <tr>
-                    <td className="px-6 py-3 font-medium">Read Bangla &amp; English Articles</td>
-                    <td className="px-6 py-3">Allowed</td>
-                    <td className="px-6 py-3">Allowed</td>
-                    <td className="px-6 py-3">Allowed</td>
-                  </tr>
-                  <tr>
-                    <td className="px-6 py-3 font-medium">Add New Thinkers &amp; Topics</td>
-                    <td className="px-6 py-3 text-stone-400">Restricted</td>
-                    <td className="px-6 py-3">Allowed</td>
-                    <td className="px-6 py-3">Allowed</td>
-                  </tr>
-                  <tr>
-                    <td className="px-6 py-3 font-medium">Edit / Delete Any Archive Entry</td>
-                    <td className="px-6 py-3 text-stone-400">Restricted</td>
-                    <td className="px-6 py-3 text-stone-400">Restricted</td>
-                    <td className="px-6 py-3 font-semibold text-[#1E3A8A] dark:text-blue-400">
-                      Full Authority
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-6 py-3 font-medium">Manage Dynamic Menus &amp; News Feed</td>
-                    <td className="px-6 py-3 text-stone-400">Restricted</td>
-                    <td className="px-6 py-3 text-stone-400">Restricted</td>
-                    <td className="px-6 py-3 font-semibold text-[#1E3A8A] dark:text-blue-400">
-                      Full Authority
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-6 py-3 font-medium">Manage User Roles (RBAC)</td>
-                    <td className="px-6 py-3 text-stone-400">Restricted</td>
-                    <td className="px-6 py-3 text-stone-400">Restricted</td>
-                    <td className="px-6 py-3 font-semibold text-[#1E3A8A] dark:text-blue-400">
-                      Full Authority
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+            <div className="text-xs font-mono-tabular text-stone-600 dark:text-stone-300 shrink-0">
+              JWT: Access (HS256) + Refresh Cookie (HttpOnly)
             </div>
           </section>
 
           <section className="rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-[#1A1C21] overflow-hidden">
-            <div className="px-6 py-4 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between">
+            <div className="px-5 sm:px-6 py-4 border-b border-stone-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400" />
                 <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                  Registered Accounts ({users.length})
+                  Registered User Accounts ({users.length})
                 </h2>
               </div>
               <span className="text-xs text-stone-500 dark:text-stone-400">
-                Signed in as {user.email}
+                Owner: {user.email}
               </span>
             </div>
 
             {loadingUsers ? (
-              <div className="p-6 text-sm text-stone-500">Loading accounts...</div>
+              <div className="p-6 text-sm text-stone-500">Loading user accounts...</div>
             ) : users.length === 0 ? (
               <div className="p-6 text-sm text-stone-500">
-                No database user accounts found yet (currently signed in via server Admin Passcode).
+                No database user accounts found yet.
               </div>
             ) : (
-              <>
-                <div className="md:hidden divide-y divide-stone-200 dark:divide-zinc-800">
-                  {users.map((account) => (
-                    <div key={account.id} className="p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-semibold text-sm text-stone-900 dark:text-stone-100 truncate">
-                            {account.name}
-                          </div>
-                          <div className="text-xs text-stone-600 dark:text-stone-400 truncate">
-                            {account.email}
-                          </div>
-                        </div>
-                        <span
-                          className={`text-xs font-semibold shrink-0 ${
-                            account.role === 'admin'
-                              ? 'text-[#1E3A8A] dark:text-blue-400'
-                              : 'text-stone-600 dark:text-stone-400'
-                          }`}
-                        >
-                          {account.role === 'admin' ? 'Admin' : 'User'}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-xs text-stone-500 font-mono-tabular">
-                          Joined{' '}
-                          {account.createdAt ? new Date(account.createdAt).toLocaleDateString() : '—'}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={updatingId === account.id}
-                          onClick={() => handleToggleRole(account)}
-                          className="px-3.5 py-2 min-h-[44px] rounded-lg border border-stone-300 dark:border-zinc-700 text-xs font-medium hover:bg-stone-100 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
-                        >
-                          {account.role === 'admin' ? 'Set as User' : 'Promote to Admin'}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <div className="divide-y divide-stone-200 dark:divide-zinc-800">
+                {users.map((account) => {
+                  const isAccountAdmin = account.role === 'admin';
+                  const isBusy = updatingId === account.id;
+                  const userPerms = Array.isArray(account.permissions) ? account.permissions : [];
 
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left text-xs sm:text-sm">
-                    <thead className="bg-stone-50 dark:bg-zinc-900/60 text-stone-500 dark:text-stone-400 border-b border-stone-200 dark:border-zinc-800">
-                      <tr>
-                        <th className="px-6 py-3 font-medium">Name</th>
-                        <th className="px-6 py-3 font-medium">Email</th>
-                        <th className="px-6 py-3 font-medium">Role</th>
-                        <th className="px-6 py-3 font-medium">Joined</th>
-                        <th className="px-6 py-3 font-medium text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-stone-200 dark:divide-zinc-800">
-                      {users.map((account) => (
-                        <tr key={account.id}>
-                          <td className="px-6 py-3.5 font-medium text-stone-900 dark:text-stone-100">
-                            {account.name}
-                          </td>
-                          <td className="px-6 py-3.5 text-stone-600 dark:text-stone-300">
-                            {account.email}
-                          </td>
-                          <td className="px-6 py-3.5">
+                  return (
+                    <div key={account.id} className="p-5 sm:p-6 space-y-4">
+                      {/* Account Identity & Action Row */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-sm text-stone-900 dark:text-stone-100">
+                              {account.name}
+                            </span>
                             <span
-                              className={`text-xs font-semibold ${
-                                account.role === 'admin'
-                                  ? 'text-[#1E3A8A] dark:text-blue-400'
-                                  : 'text-stone-600 dark:text-stone-400'
+                              className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
+                                isAccountAdmin
+                                  ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 text-[#4F46E5] dark:text-indigo-300'
+                                  : 'border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-900 text-stone-600 dark:text-stone-300'
                               }`}
                             >
-                              {account.role === 'admin' ? 'Admin' : 'User'}
+                              {isAccountAdmin ? 'Owner Admin' : 'User'}
                             </span>
-                          </td>
-                          <td className="px-6 py-3.5 text-xs text-stone-500 font-mono-tabular">
-                            {account.createdAt
-                              ? new Date(account.createdAt).toLocaleDateString()
-                              : '—'}
-                          </td>
-                          <td className="px-6 py-3.5 text-right">
+                            {account.isBlocked ? (
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300">
+                                Blocked
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-stone-600 dark:text-stone-400">
+                            {account.email}
+                            {account.createdAt && (
+                              <span className="ml-2 text-stone-400 font-mono-tabular">
+                                · Joined {new Date(account.createdAt).toLocaleDateString()}
+                              </span>
+                            )}
+                          </div>
+                          {account.isBlocked && account.blockedReason && (
+                            <p className="text-xs text-red-600 dark:text-red-400">
+                              Block reason: {account.blockedReason}
+                            </p>
+                          )}
+                        </div>
+
+                        {!isAccountAdmin && (
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {account.isBlocked ? (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleUnblockUser(account)}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 disabled:opacity-50 cursor-pointer"
+                              >
+                                <Unlock className="w-3.5 h-3.5" />
+                                <span>Unblock</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => {
+                                  setConfirmDeleteId(null);
+                                  setBlockingUserId(
+                                    blockingUserId === account.id ? null : account.id
+                                  );
+                                  setBlockReasonInput('');
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/50 disabled:opacity-50 cursor-pointer"
+                              >
+                                <Ban className="w-3.5 h-3.5" />
+                                <span>Block User</span>
+                              </button>
+                            )}
+
+                            {confirmDeleteId === account.id ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleDeleteUser(account)}
+                                  className="px-3 py-2 min-h-[38px] rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                                >
+                                  Confirm Delete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="px-2.5 py-2 min-h-[38px] rounded-lg border border-stone-300 dark:border-zinc-700 text-xs font-medium cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => {
+                                  setBlockingUserId(null);
+                                  setConfirmDeleteId(account.id);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg border border-red-200 dark:border-red-900/60 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Inline Block Reason Form */}
+                      {blockingUserId === account.id && !isAccountAdmin && (
+                        <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/20 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                          <input
+                            type="text"
+                            value={blockReasonInput}
+                            onChange={(e) => setBlockReasonInput(e.target.value)}
+                            placeholder="Optional block reason (e.g., Policy violation)..."
+                            className="flex-1 px-3 py-2 min-h-[38px] text-xs rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-900 dark:text-stone-100"
+                          />
+                          <div className="flex items-center gap-2 shrink-0">
                             <button
                               type="button"
-                              disabled={updatingId === account.id}
-                              onClick={() => handleToggleRole(account)}
-                              className="px-3 py-1.5 min-h-[36px] rounded-md border border-stone-300 dark:border-zinc-700 text-xs font-medium hover:bg-stone-100 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                              disabled={isBusy}
+                              onClick={() => handleConfirmBlock(account)}
+                              className="px-3.5 py-2 min-h-[38px] rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"
                             >
-                              {account.role === 'admin' ? 'Set as User' : 'Promote to Admin'}
+                              Confirm Block
                             </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
+                            <button
+                              type="button"
+                              onClick={() => setBlockingUserId(null)}
+                              className="px-3 py-2 min-h-[38px] rounded-lg border border-stone-300 dark:border-zinc-700 text-xs font-medium cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Specific Theme / Feature Permissions */}
+                      {isAccountAdmin ? (
+                        <div className="text-xs text-stone-500 dark:text-stone-400 italic">
+                          Owner Administrator automatically retains all 8 system permissions and cannot be restricted or removed.
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5 pt-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
+                              Specific Permissions ({userPerms.length}/{ALL_USER_PERMISSIONS.length})
+                            </span>
+                            <div className="flex items-center gap-1.5 text-[11px]">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  handleApplyPermissionPreset(
+                                    account,
+                                    DEFAULT_USER_PERMISSIONS,
+                                    'Default'
+                                  )
+                                }
+                                className="px-2.5 py-1 rounded-md border border-stone-200 dark:border-zinc-700 hover:bg-stone-100 dark:hover:bg-zinc-800 text-stone-600 dark:text-stone-300 cursor-pointer"
+                              >
+                                Default
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  handleApplyPermissionPreset(
+                                    account,
+                                    ALL_USER_PERMISSIONS,
+                                    'All User'
+                                  )
+                                }
+                                className="px-2.5 py-1 rounded-md border border-stone-200 dark:border-zinc-700 hover:bg-stone-100 dark:hover:bg-zinc-800 text-stone-600 dark:text-stone-300 cursor-pointer"
+                              >
+                                Grant All
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  handleApplyPermissionPreset(account, [], 'Read-Only')
+                                }
+                                className="px-2.5 py-1 rounded-md border border-stone-200 dark:border-zinc-700 hover:bg-stone-100 dark:hover:bg-zinc-800 text-stone-600 dark:text-stone-300 cursor-pointer"
+                              >
+                                Read-Only
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                            {USER_PERMISSION_META.map((perm) => {
+                              const enabled = userPerms.includes(perm.key);
+                              return (
+                                <button
+                                  key={perm.key}
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleTogglePermission(account, perm.key)}
+                                  title={perm.description}
+                                  className={`text-left px-3 py-2 rounded-lg border transition-colors flex items-start gap-2 cursor-pointer disabled:opacity-50 ${
+                                    enabled
+                                      ? 'border-[#4F46E5] bg-indigo-50/80 dark:bg-indigo-950/40 text-stone-900 dark:text-stone-100'
+                                      : 'border-stone-200 dark:border-zinc-800 bg-stone-50/70 dark:bg-zinc-900/50 text-stone-500 dark:text-stone-400 hover:border-stone-300 dark:hover:border-zinc-700'
+                                  }`}
+                                >
+                                  <span
+                                    className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                                      enabled
+                                        ? 'bg-[#4F46E5] border-[#4F46E5] text-white'
+                                        : 'border-stone-300 dark:border-zinc-600 bg-white dark:bg-zinc-900'
+                                    }`}
+                                  >
+                                    {enabled && <Check className="w-3 h-3" />}
+                                  </span>
+                                  <span className="min-w-0">
+                                    <span className="block text-xs font-semibold leading-tight">
+                                      {perm.label}
+                                    </span>
+                                    <span className="block text-[10px] font-bengali text-stone-500 dark:text-stone-400 mt-0.5 truncate">
+                                      {perm.labelBn}
+                                    </span>
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </section>
         </div>

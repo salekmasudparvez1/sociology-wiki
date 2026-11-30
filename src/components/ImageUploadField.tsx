@@ -18,7 +18,7 @@ export function ImageUploadField({
   onChange,
   helperText = 'PNG, JPG, WEBP, or GIF up to 5 MB · Stored via ImageKit',
 }: ImageUploadFieldProps) {
-  const { token, openAuthModal } = useAuth();
+  const { token, hasPermission, openAuthModal } = useAuth();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +32,11 @@ export function ImageUploadField({
 
     if (!token) {
       openAuthModal('Please sign in to upload archival images to ImageKit.');
+      return;
+    }
+
+    if (!hasPermission('upload_image')) {
+      setError('Your account does not currently have the "Upload Images" permission.');
       return;
     }
 

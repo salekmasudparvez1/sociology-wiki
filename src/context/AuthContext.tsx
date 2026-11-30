@@ -1,13 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { AuthStatusResponse, AuthUser } from '../../shared/types.ts';
+import type { AuthStatusResponse, AuthUser, UserPermission } from '../../shared/types.ts';
 import { authApi } from '../services/api.ts';
 
 interface AuthContextValue {
   token: string | null;
   user: AuthUser | null;
+  initializing: boolean;
   status: AuthStatusResponse;
   authModalOpen: boolean;
   authPromptReason: string | null;
+  hasPermission: (permission: UserPermission) => boolean;
+  hasConsoleAccess: boolean;
   openAuthModal: (reason?: string) => void;
   closeAuthModal: () => void;
   refreshStatus: () => Promise<void>;
@@ -15,18 +18,20 @@ interface AuthContextValue {
   register: (name: string, email: string, password: string) => Promise<AuthUser>;
   claimAdmin: (name: string, email: string, password: string) => Promise<AuthUser>;
   adminPasscodeLogin: (passcode: string, name?: string, email?: string) => Promise<AuthUser>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  // JWT stays strictly in React memory (never persisted in localStorage or sessionStorage)
+  // Access JWT stays strictly in React memory; Refresh JWT is HttpOnly cookie
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [initializing, setInitializing] = useState(true);
   const [status, setStatus] = useState<AuthStatusResponse>({
     adminClaimed: true,
     hasEnvAdminPasscode: false,
+    ownerAdminEmail: 'salekmasudparvz@gmail.com',
   });
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authPromptReason, setAuthPromptReason] = useState<string | null>(null);
@@ -41,13 +46,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshStatus();
+    let active = true;
+    async function bootstrapSession() {
+      await refreshStatus();
+      try {
+        const refreshed = await authApi.refresh();
+        if (active && refreshed) {
+          setToken(refreshed.token);
+          setUser(refreshed.user);
+        }
+      } catch {
+        // Offline or unauthenticated
+      } finally {
+        if (active) {
+          setInitializing(false);
+        }
+      }
+    }
+    void bootstrapSession();
+    return () => {
+      active = false;
+    };
   }, [refreshStatus]);
+
+  const hasPermission = useCallback(
+    (permission: UserPermission): boolean => {
+      if (!user || user.isBlocked) return false;
+      if (user.role === 'admin') return true;
+      return Array.isArray(user.permissions) && user.permissions.includes(permission);
+    },
+    [user]
+  );
+
+  const hasConsoleAccess =
+    Boolean(user && !user.isBlocked) &&
+    (user?.role === 'admin' ||
+      hasPermission('manage_menus') ||
+      hasPermission('manage_news') ||
+      hasPermission('send_notifications'));
 
   const openAuthModal = (reason?: string) => {
     setAuthPromptReason(reason || null);
     setAuthModalOpen(true);
-    refreshStatus();
+    void refreshStatus();
   };
 
   const closeAuthModal = () => {
@@ -67,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await authApi.register({ name, email, password });
     setToken(res.token);
     setUser(res.user);
+    await refreshStatus();
     closeAuthModal();
     return res.user;
   };
@@ -88,9 +130,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user;
   };
 
-  const logout = () => {
+  const logout = async () => {
     setToken(null);
     setUser(null);
+    await authApi.logout();
   };
 
   return (
@@ -98,9 +141,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         token,
         user,
+        initializing,
         status,
         authModalOpen,
         authPromptReason,
+        hasPermission,
+        hasConsoleAccess,
         openAuthModal,
         closeAuthModal,
         refreshStatus,

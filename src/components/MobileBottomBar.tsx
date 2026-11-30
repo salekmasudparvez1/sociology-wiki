@@ -15,7 +15,7 @@ export function MobileBottomBar({
 }: MobileBottomBarProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, openAuthModal } = useAuth();
+  const { user, hasConsoleAccess, hasPermission, openAuthModal } = useAuth();
 
   const handleCategory = (cat: string) => {
     if (location.pathname !== '/') {
@@ -28,14 +28,18 @@ export function MobileBottomBar({
 
   const handleAdd = () => {
     if (!user) {
-      openAuthModal('Sign in with a User or Admin account to add a sociology thinker.');
+      openAuthModal('Sign in to add a sociology thinker.');
+      return;
+    }
+    if (!hasPermission('create_thinker')) {
+      openAuthModal('Your account does not have the "Add Thinkers" permission.');
       return;
     }
     onOpenAddModal();
   };
 
   const handleAccount = () => {
-    if (user?.role === 'admin') {
+    if (hasConsoleAccess) {
       navigate('/admin');
       return;
     }

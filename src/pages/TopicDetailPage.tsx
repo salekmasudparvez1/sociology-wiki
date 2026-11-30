@@ -27,7 +27,7 @@ export function TopicDetailPage() {
   const navigate = useNavigate();
   const { theme, toggleTheme, fontScale, increaseFont, decreaseFont, langMode, setLangMode } =
     useReader();
-  const { user, token, openAuthModal } = useAuth();
+  const { user, token, hasPermission, openAuthModal } = useAuth();
 
   const [thinker, setThinker] = useState<Thinker | null>(null);
   const [topic, setTopic] = useState<Topic | null>(null);
@@ -122,15 +122,15 @@ export function TopicDetailPage() {
     Boolean(user) &&
     ((Boolean(topic.createdBy) && topic.createdBy === user?.id) ||
       (Boolean(thinker.createdBy) && thinker.createdBy === user?.id));
-  const canEditTopic = user?.role === 'admin' || isOwner;
+  const canEditTopic = hasPermission('edit_any_topic') || isOwner;
 
   const handleEditClick = () => {
     if (!user) {
-      openAuthModal('Sign in as an Administrator or the topic author to edit this article.');
+      openAuthModal('Sign in as the Administrator, delegated editor, or topic author to edit this article.');
       return;
     }
     if (!canEditTopic) {
-      openAuthModal('Only an Administrator or the original author can edit this article.');
+      openAuthModal('Only the Administrator, delegated editors, or the original author can edit this article.');
       return;
     }
     setEditorMode('edit');
@@ -138,7 +138,11 @@ export function TopicDetailPage() {
 
   const handleAddTopicClick = () => {
     if (!user) {
-      openAuthModal(`Sign in with a User or Admin account to add a topic under ${thinker.name}.`);
+      openAuthModal(`Sign in to add a topic under ${thinker.name}.`);
+      return;
+    }
+    if (!hasPermission('add_topic')) {
+      openAuthModal('Your account does not currently have the "Add Topics" permission.');
       return;
     }
     setEditorMode('create');

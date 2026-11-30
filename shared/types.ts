@@ -2,6 +2,89 @@ export type ThinkerCategory = string;
 
 export type UserRole = 'admin' | 'user';
 
+export type UserPermission =
+  | 'create_thinker'
+  | 'add_topic'
+  | 'edit_any_topic'
+  | 'delete_thinker'
+  | 'upload_image'
+  | 'manage_menus'
+  | 'manage_news'
+  | 'send_notifications';
+
+export const ALL_USER_PERMISSIONS: UserPermission[] = [
+  'create_thinker',
+  'add_topic',
+  'edit_any_topic',
+  'delete_thinker',
+  'upload_image',
+  'manage_menus',
+  'manage_news',
+  'send_notifications',
+];
+
+export const DEFAULT_USER_PERMISSIONS: UserPermission[] = [
+  'create_thinker',
+  'add_topic',
+  'upload_image',
+];
+
+export const USER_PERMISSION_META: {
+  key: UserPermission;
+  label: string;
+  labelBn: string;
+  description: string;
+}[] = [
+  {
+    key: 'create_thinker',
+    label: 'Add Thinkers',
+    labelBn: 'চিন্তাবিদ যোগ',
+    description: 'Create new sociology thinker profiles',
+  },
+  {
+    key: 'add_topic',
+    label: 'Add Topics',
+    labelBn: 'টপিক যোগ',
+    description: 'Add new Wikipedia-style topic pages',
+  },
+  {
+    key: 'edit_any_topic',
+    label: 'Edit Any Article',
+    labelBn: 'যেকোনো প্রবন্ধ সম্পাদনা',
+    description: 'Edit articles & portraits created by others',
+  },
+  {
+    key: 'delete_thinker',
+    label: 'Delete Thinkers',
+    labelBn: 'চিন্তাবিদ মুছে ফেলা',
+    description: 'Remove thinker entries from directory',
+  },
+  {
+    key: 'upload_image',
+    label: 'Upload Images',
+    labelBn: 'ছবি আপলোড',
+    description: 'Upload portraits & figures via ImageKit',
+  },
+  {
+    key: 'manage_menus',
+    label: 'Manage Menus',
+    labelBn: 'মেনু নিয়ন্ত্রণ',
+    description: 'Create, reorder & hide dynamic navbar categories',
+  },
+  {
+    key: 'manage_news',
+    label: 'Manage Marquee News',
+    labelBn: 'নিউজ ফিড নিয়ন্ত্রণ',
+    description: 'Publish, pause & remove news ticker headlines',
+  },
+  {
+    key: 'send_notifications',
+    label: 'Send Notifications',
+    labelBn: 'নোটিফিকেশন ঘোষণা',
+    description: 'Broadcast live notification URLs to all users',
+  },
+];
+
 export type LanguageMode = 'bilingual' | 'en' | 'bn';
 
 export type MonogramMotif =
@@ -178,12 +261,16 @@ export interface AuthUser {
   name: string;
   email: string;
   role: UserRole;
+  permissions: UserPermission[];
+  isBlocked?: boolean;
+  blockedReason?: string;
   createdAt?: string;
 }
 
 export interface AuthStatusResponse {
   adminClaimed: boolean;
   hasEnvAdminPasscode: boolean;
+  ownerAdminEmail: string;
 }
 
 export interface AuthResponse {

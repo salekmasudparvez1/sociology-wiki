@@ -363,9 +363,11 @@ export const thinkerController = {
       Boolean(found.topic.createdBy && found.topic.createdBy === authUser.id) ||
       Boolean(found.thinker.createdBy && found.thinker.createdBy === authUser.id);
 
-    if (authUser.role !== 'admin' && !isOwner) {
+    const canEditAny =
+      authUser.role === 'admin' || authUser.permissions.includes('edit_any_topic');
+    if (!canEditAny && !isOwner) {
       return reply.code(403).send({
-        error: 'Only administrators or the topic author can edit this article.',
+        error: 'Only the administrator, delegated editors, or the topic author can edit this article.',
       });
     }
 
@@ -448,9 +450,11 @@ export const thinkerController = {
     }
 
     const isOwner = Boolean(existing.createdBy && existing.createdBy === authUser.id);
-    if (authUser.role !== 'admin' && !isOwner) {
+    const canEditAny =
+      authUser.role === 'admin' || authUser.permissions.includes('edit_any_topic');
+    if (!canEditAny && !isOwner) {
       return reply.code(403).send({
-        error: 'Only administrators or the creator can update this thinker image.',
+        error: 'Only the administrator, delegated editors, or the creator can update this thinker image.',
       });
     }
 
@@ -489,9 +493,11 @@ export const thinkerController = {
     }
 
     const isOwner = Boolean(existing.createdBy && existing.createdBy === authUser.id);
-    if (authUser.role !== 'admin' && !isOwner) {
+    const canDeleteAny =
+      authUser.role === 'admin' || authUser.permissions.includes('delete_thinker');
+    if (!canDeleteAny && !isOwner) {
       return reply.code(403).send({
-        error: 'Only administrators or the creator can remove this thinker.',
+        error: 'Only the administrator, delegated moderators, or the creator can remove this thinker.',
       });
     }
 
